@@ -806,6 +806,14 @@ UBOOL UGUIController::NativeKeyEvent(BYTE& iKey, BYTE& State, FLOAT Delta )
 	{
 		if (State==IST_Press)			// Process Mouse Presses
 		{
+			// An absolute cursor presses the control under it: the axis events hit-test at the sum of their scaled deltas.
+			UViewport* Viewport = Cast<UViewport>(ViewportOwner);
+			if ( Viewport && Viewport->bWindowsMouseAvailable )
+			{
+				MouseX = Viewport->WindowsMouseX;
+				MouseY = Viewport->WindowsMouseY;
+				LookUnderCursor(0,0);
+			}
 			MousePressed(0);
 		}
 		else if (State==IST_Hold)		// Process Mouse Repeat

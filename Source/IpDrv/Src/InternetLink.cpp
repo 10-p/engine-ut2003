@@ -934,12 +934,17 @@ FUdpLink::FUdpLink()
 	FString Error;
 	InitSockets( Error );
 	SocketData.Addr.sin_family = PF_INET;
+#ifdef __EMSCRIPTEN__
+	// No BSD sockets on the web: the link opens none, and Poll has nothing to read.
+	SocketData.Socket = INVALID_SOCKET;
+#else
 	SocketData.Socket = socket(AF_INET, SOCK_DGRAM, IPPROTO_UDP);
 //	check( SocketData.Socket != INVALID_SOCKET );	// triggered in the field!
 
 	SetSocketReuseAddr( SocketData.Socket );
 	SetNonBlocking( SocketData.Socket );
 	SetSocketRecvErr( SocketData.Socket );
+#endif
 	unguard;
 }
 
@@ -1004,6 +1009,11 @@ INT FUdpLink::SendTo( FIpAddr Destination, BYTE* Data, INT Count )
 void FUdpLink::Poll()
 {
 	guard(FUdpLink::Poll);
+
+#ifdef __EMSCRIPTEN__
+	if( SocketData.Socket == INVALID_SOCKET )
+		return;
+#endif
 
 	BYTE Buffer[4096];
 	SOCKADDR_IN SockAddr;

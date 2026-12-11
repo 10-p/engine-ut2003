@@ -190,24 +190,12 @@ void UGameEngine::Init()
 	if( GUfrontLog )
 		printf("[ENGINE-DBG] About to load Packages.md5\n");
 
-#ifdef __EMSCRIPTEN__
-	// Skip MD5 package validation on the web: the host serves the packages, and the validation file is
-	// not loaded through the web file system.
-	MD5Package = NULL;
-	if( GUfrontLog )
-		printf("[ENGINE-DBG] Skipped Packages.md5 on Emscripten\n");
-#else
+	// A server checks each joining client's code packages against this list.
 	MD5Package = LoadPackage( NULL, TEXT("Packages.md5"), 0 );
-#endif
 
 	if (!MD5Package)
 	{
-#ifndef __EMSCRIPTEN__
         appErrorf(LocalizeError(TEXT("FailedMD5Load"),TEXT("Engine")), TEXT("Packages.md5"));
-#else
-        if( GUfrontLog )
-            printf("[ENGINE-DBG] MD5Package is NULL (expected on Emscripten)\n");
-#endif
 	}
     else
     {

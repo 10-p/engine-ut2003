@@ -745,7 +745,7 @@ CORE_API extern DWORD					GGPUDeviceID;			// The render device's GPU, as its dev
 CORE_API extern DWORD					GGPUVendorID;
 CORE_API extern	QWORD					GFileManagerBytesRead;	// Bytes the file manager has read, and the time it took.
 CORE_API extern FLOAT					GFileManagerLoadingTime;
-CORE_API extern UBOOL					GHackNoDepthTestRenderTarget;	// The next render target is a scripted texture: no depth test.
+CORE_API extern UBOOL					GHackNoDepthTestRenderTarget;	// The next render target (a scripted texture, a shadow) has no depth test.
 CORE_API extern ERunningOS				GRunningOS;
 
 // Per module globals.

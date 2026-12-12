@@ -37,9 +37,10 @@ leaves out the derived `UT2003.ini` / `User.ini` so an install copy cannot shado
   a master (no sockets); its browser lists servers through WebRTC discovery.
 - `[Engine.LevelInfo]`: `PhysicsDetailLevel=PDL_High`, `DecalStayScale=2.0`. `ReduceMouseLag=False` for every
   render device that has the key.
-- `DefUser.ini`: `[Engine.PlayerInput] MouseSmoothingMode=0` (the mouse turns the view 1:1); pad bindings
-  `Joy5`–`Joy16`, `JoyX` and `JoyY` for an SDL game controller (`Joy9`, the right stick's click, is Use); and
-  `[UnrealGame.UnrealPawn]` real player shadows (`bPlayerShadows=True`, `bBlobShadow=False`).
+- `DefUser.ini`: `[Engine.PlayerInput] MouseSmoothingMode=0` (the mouse turns the view 1:1); `E=Use`, UT2004's
+  Use key, beside retail's `U=Use`; pad bindings `Joy5`–`Joy16`, `JoyX` and `JoyY` for an SDL game controller (`Joy9`,
+  the right stick's click, is Use); and `[UnrealGame.UnrealPawn]` real player shadows (`bPlayerShadows=True`,
+  `bBlobShadow=False`).
 - A `DefUser.ini` change reaches only a new `User.ini`: `appInit` derives it only when it is absent.
 
 ## Config version
@@ -73,3 +74,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | Version | What a player on the version before lacks |
 |---------|-------------------------------------------|
 | 1 | The defaults when the number was introduced: a live ini without the section may lack any of them. |
+| 2 | `[Engine.Input] E=Use` in `User.ini`: `E` is unbound there (`U` is Use). |

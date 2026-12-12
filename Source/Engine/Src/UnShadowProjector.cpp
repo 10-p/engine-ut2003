@@ -386,6 +386,8 @@ UBitmapMaterial* UShadowBitmapMaterial::Get(FTime Time,UViewport* Viewport)
 		if(!TempRenderTarget)
 			TempRenderTarget = new FAuxRenderTarget(USize,VSize,(ETextureFormat)Format);
 
+		// No depth test in the shadow target: a GL clear leaves its depth as it was while depth writes are off.
+		GHackNoDepthTestRenderTarget = 1;
 		if(RI->SetRenderTarget(TempRenderTarget))
 		{
 			// sjs --- distance fade shadows

@@ -75,3 +75,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 |---------|-------------------------------------------|
 | 1 | The defaults when the number was introduced: a live ini without the section may lack any of them. |
 | 2 | `[Engine.Input] E=Use` in `User.ini`: `E` is unbound there (`U` is Use). |
+| 3 | Nothing it uses: `[ufront.AutoFOV]` no longer has `AutoFOVUI` and `UIScale` (the HUD keeps the player's `HudScale`), so a `UT2003.ini` of version 2 keeps an `AutoFOVUI=1` and a `UIScale=1.000000` that nothing reads. |

@@ -224,7 +224,7 @@ the first two replacements off.
 
 - `-ini:<File>:[<Section>]:<Key>=<Value>` writes a config value straight after the config cache loads (`User` /
   `System` are the generic file names); one `Ini override:` log line each.
-- `-UFRONTLOG` adds the port's diagnostic and repeated log lines: `[AutoFOV]` and `[AutoFOVUI]`, the 10 s
+- `-UFRONTLOG` adds the port's diagnostic and repeated log lines: `[AutoFOV]`, the 10 s
   `[NET-TRAFFIC]` traffic and replication windows, the `[NET-TRAFFIC]` join steps on stdout (the server's accepted
   connection, `NETSPEED`, `LOGIN`, `WelcomePlayer`, `JOIN request` and `JOIN SUCCEEDED`; the client's `WELCOME`,
   `Sending JOIN` and `HandleClientPlayer`), the `[WebRTC]` receive counts, the `[ENGINE-DBG]` boot steps,
@@ -233,8 +233,8 @@ the first two replacements off.
   of every mode set after the process's first (the `GL_VENDOR`/`GL_RENDERER`/`GL_VERSION` lines, the `Device
   supports:` list, the buffer formats, anisotropy, multisampling, pixel shaders, render targets and the lightmap
   filter), and the EAX room-effect line. Status lines, warnings, errors and command answers are logged either way.
-- `[ufront.AutoFOV]` (`AutoFOV`, `ReferenceAspect`, `WeaponScale`, `AutoFOVUI`, `UIScale`): aspect-correct field
-  of view and HUD scale (both `Default.ini` sets document the keys).
+- `[ufront.AutoFOV]` (`AutoFOV`, `ReferenceAspect`, `WeaponScale`): aspect-correct field of view (both
+  `Default.ini` sets document the keys). The HUD keeps the player's `HudScale` at any aspect.
 - `[ufront.Shadows]` `CullDistance` / `FadeExponent`: the pawn-shadow range and fall-off (retail 1200 / 2.0; the
   native, web and Android inis ship 4800).
 - `[Engine.Engine] FrameRateCap=<fps>`: caps a game with no tick rate of its own.

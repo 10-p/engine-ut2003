@@ -664,22 +664,6 @@ ENGINE_API FLOAT ufrontWeaponFov( FLOAT BaseFov, FLOAT EffectiveFov );
 // UGameEngine::Draw. Not DesiredFOV: during a zoom transition FovAngle is still interpolating toward it.
 ENGINE_API extern FLOAT GAutoFovFrameBase;
 
-// AutoFOVUI: HUD auto-scale.
-//
-// The HUD sizes its widgets off the canvas width (HudBase.uc, `Scaling = 24*C.ClipX*HudScale/1600`), so a
-// wide window inflates every element while the space between them grows too (overlap on 21:9+). This
-// scales the game's own global `HudScale` by Ref/Aspect, so ClipX cancels out of that formula and size
-// follows height. Positions are untouched, so corner-anchored widgets stay in the corners, for any HUD
-// (HudScale is declared on the base Engine.HUD class and every subclass inherits it).
-//
-// Clamped at 1: at or below the reference aspect the factor is exactly 1.0, so narrow or tall windows
-// render as stock (the stock sizing already shrinks the HUD as the aspect gets taller).
-//
-// Applied as a scoped multiply around the HUD's PostRender and restored immediately: the HUD script
-// itself mutates HudScale mid-render (HudBDeathMatch.uc saves/forces 1/restores, and multiplies by 0.67),
-// and nothing may persist the factor into the player's config.
-ENGINE_API FLOAT ufrontHudScaleFactor( INT SizeX, INT SizeY );
-
 #endif // UFRONT_AUTOFOV_H
 
 #if SUPPORTS_PRAGMA_PACK

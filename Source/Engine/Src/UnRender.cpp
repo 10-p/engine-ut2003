@@ -1369,9 +1369,6 @@ static FLOAT  GAutoFovWeapon  = 1.0f;
 static INT    GAutoFovLastX    = -1;
 static INT    GAutoFovLastY    = -1;
 static FLOAT  GAutoFovLastBase = -1.0f;
-static INT    GAutoFovUi       = 1;
-static FLOAT  GAutoFovUiScale  = 1.0f;
-static FLOAT  GAutoFovUiLastLog = -1.0f;
 
 static void ufrontParseAutoFov()
 {
@@ -1384,13 +1381,9 @@ static void ufrontParseAutoFov()
 	INT   Mode = GAutoFovMode;
 	FLOAT Ref  = GAutoFovRef;
 	FLOAT Weap = GAutoFovWeapon;
-	INT   Ui   = GAutoFovUi;
-	FLOAT UiSc = GAutoFovUiScale;
 	GConfig->GetInt  ( TEXT("ufront.AutoFOV"), TEXT("AutoFOV"),         Mode );
 	GConfig->GetFloat( TEXT("ufront.AutoFOV"), TEXT("ReferenceAspect"), Ref  );
 	GConfig->GetFloat( TEXT("ufront.AutoFOV"), TEXT("WeaponScale"),     Weap );
-	GConfig->GetInt  ( TEXT("ufront.AutoFOV"), TEXT("AutoFOVUI"),       Ui   );
-	GConfig->GetFloat( TEXT("ufront.AutoFOV"), TEXT("UIScale"),         UiSc );
 
 	// No command-line switches: per launch (the E2E drives AutoFOV both ways off one build), use the
 	// generic config switch
@@ -1399,12 +1392,10 @@ static void ufrontParseAutoFov()
 	GAutoFovMode   = Clamp( Mode, (INT)AUTOFOV_Off, (INT)AUTOFOV_Adaptive );
 	GAutoFovRef    = (Ref  > 0.01f) ? Ref : (4.0f / 3.0f);
 	GAutoFovWeapon = Clamp( Weap, 0.0f, 4.0f );
-	GAutoFovUi      = Clamp( Ui, 0, 1 );
-	GAutoFovUiScale = Clamp( UiSc, 0.1f, 4.0f );
 
 	if( GUfrontLog )
-		debugf( NAME_Log, TEXT("[AutoFOV] mode=%i referenceAspect=%f weaponScale=%f ui=%i uiScale=%f"),
-			GAutoFovMode, GAutoFovRef, GAutoFovWeapon, GAutoFovUi, GAutoFovUiScale );
+		debugf( NAME_Log, TEXT("[AutoFOV] mode=%i referenceAspect=%f weaponScale=%f"),
+			GAutoFovMode, GAutoFovRef, GAutoFovWeapon );
 	unguard;
 }
 
@@ -1461,33 +1452,6 @@ ENGINE_API FLOAT ufrontWeaponFov( FLOAT BaseFov, FLOAT EffectiveFov )
 	unguard;
 }
 
-
-ENGINE_API FLOAT ufrontHudScaleFactor( INT SizeX, INT SizeY )
-{
-	guard(ufrontHudScaleFactor);
-	if( !GAutoFovParsed )
-		ufrontParseAutoFov();
-
-	if( !GAutoFovUi || SizeX <= 0 || SizeY <= 0 )
-		return 1.0f;
-
-	FLOAT Aspect = (FLOAT)SizeX / (FLOAT)SizeY;
-
-	// Clamped at 1: only ever shrink. At or below the reference aspect this returns exactly 1.0, so a
-	// narrow or tall window renders as stock (the stock sizing already shrinks with a taller aspect).
-	FLOAT Factor = ( Aspect > GAutoFovRef ) ? ( GAutoFovRef / Aspect ) : 1.0f;
-	Factor *= GAutoFovUiScale;
-	Factor = Clamp( Factor, 0.05f, 4.0f );
-
-	if( Abs(Factor - GAutoFovUiLastLog) > 0.001f )
-	{
-		GAutoFovUiLastLog = Factor;
-		if( GUfrontLog )
-			debugf( NAME_Log, TEXT("[AutoFOVUI] viewport=%ix%i aspect=%f hudScale x%f"), SizeX, SizeY, Aspect, Factor );
-	}
-	return Factor;
-	unguard;
-}
 
 //
 //	FCameraSceneNode::FCameraSceneNode
@@ -1888,32 +1852,10 @@ void FPlayerSceneNode::Render(FRenderInterface* RI)
 		GUglyHackFlags |= 1;
 		clock(GStats.DWORDStats(GEngineStats.STATS_Game_HUDPostRender));
 
-		// AutoFOVUI: scale the game's own global HudScale for the duration of the HUD's PostRender, so
-		// widget sizes follow height instead of width while positions stay put. Found by name through
-		// reflection, because the property lives on the retail script class (Engine.HUD), so any total
-		// conversion's HUD inherits it.
-		//
-		// Restored immediately: the HUD script mutates HudScale mid-render itself (HudBDeathMatch.uc
-		// saves/forces 1/restores, and multiplies), and a SaveConfig must never capture the factor.
+		// HudScale stays the player's: UT2003's HUD script places part of the HUD (the team HUDs' location dots
+		// among it) by the canvas size alone, so a scaled HudScale would move the widgets off it.
 		if ( Viewport->Actor->myHUD )
-		{
-			AActor* Hud = Viewport->Actor->myHUD;
-			UFloatProperty* HudScaleProp = FindField<UFloatProperty>( Hud->GetClass(), TEXT("HudScale") );
-			FLOAT  SavedHudScale = 0.f;
-			FLOAT* HudScalePtr   = NULL;
-
-			if ( HudScaleProp )
-			{
-				HudScalePtr   = (FLOAT*)( (BYTE*)Hud + HudScaleProp->Offset );
-				SavedHudScale = *HudScalePtr;
-				*HudScalePtr  = SavedHudScale * ufrontHudScaleFactor( Viewport->SizeX, Viewport->SizeY );
-			}
-
 			Viewport->Actor->myHUD->eventPostRender(Viewport->Canvas);
-
-			if ( HudScalePtr )
-				*HudScalePtr = SavedHudScale;
-		}
 
         if ( Viewport->Canvas->pCanvasUtil ) 
             Viewport->Canvas->pCanvasUtil->Flush();

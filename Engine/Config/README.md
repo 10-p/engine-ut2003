@@ -22,7 +22,7 @@ leaves out the derived `UT2003.ini` / `User.ini` so an install copy cannot shado
 | `[PixoDrv.PixoRenderDevice]` | The Pixomatic software renderer's options. |
 | `[ALAudio.ALAudioSubsystem]` | OpenAL Soft: `UseEAX=True` (its effects), `UseHRTF=False` (headphone virtualisation, the player's choice). |
 | `[WebRTCDrv.WebRTCNetDriver]` | The browser-to-browser net driver: downloads allowed, 1000000 rates, 120 Hz tick, 256 MB download cap. |
-| `[ufront.AutoFOV]` | Aspect-correct field of view (`AutoFOV` 0 off, 1 Hor+, 2 adaptive) and its reference aspect; the ini comments describe each key. |
+| `[ufront.AutoFOV]` | Aspect-correct field of view (`AutoFOV` 0 off, 1 Hor+, 2 adaptive) and its reference aspect, and `UIFit` (the HUD, the menus and the loading screens in a centred 4:3 rectangle); the ini comments describe each key. |
 | `[ufront.Shadows]` | Pawn-shadow `CullDistance` (4800 in every set; retail 1200) and `FadeExponent` (2.0). |
 
 ## Departures from the retail values
@@ -76,3 +76,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | 1 | The defaults when the number was introduced: a live ini without the section may lack any of them. |
 | 2 | `[Engine.Input] E=Use` in `User.ini`: `E` is unbound there (`U` is Use). |
 | 3 | Nothing it uses: `[ufront.AutoFOV]` no longer has `AutoFOVUI` and `UIScale` (the HUD keeps the player's `HudScale`), so a `UT2003.ini` of version 2 keeps an `AutoFOVUI=1` and a `UIScale=1.000000` that nothing reads. |
+| 4 | `[ufront.AutoFOV] UIFit=0` (the native, web and Android sets): the key; without it the engine draws the HUD and the menus over the whole window, as with 0. |

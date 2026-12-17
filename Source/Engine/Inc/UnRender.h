@@ -664,6 +664,29 @@ ENGINE_API FLOAT ufrontWeaponFov( FLOAT BaseFov, FLOAT EffectiveFov );
 // UGameEngine::Draw. Not DesiredFOV: during a zoom transition FovAngle is still interpolating toward it.
 ENGINE_API extern FLOAT GAutoFovFrameBase;
 
+// UIFit: the HUD, the menus and the loading screens in the largest 4:3 rectangle centred in the viewport while the
+// 3D view fills it ([ufront.AutoFOV] UIFit=1; 0 draws them over the whole viewport).
+//
+// ufrontUiFitRect gives that rectangle; it returns 0 when UIFit is off or the rectangle is the whole viewport.
+ENGINE_API UBOOL ufrontUiFitRect( UViewport* Viewport, INT& X, INT& Y, INT& W, INT& H );
+
+// For its scope the viewport's canvas is the 4:3 rectangle: its size, and a projection that places it there. The
+// render interface keeps the whole viewport, so a draw past the canvas's edge still shows. With FitActors,
+// Canvas.DrawActor renders in the rectangle (the menus' models), else over the whole viewport (the first-person
+// weapon). Nested scopes do nothing.
+class ENGINE_API FUiFitScope
+{
+public:
+	FUiFitScope( UViewport* InViewport, UBOOL FitActors );
+	~FUiFitScope();
+private:
+	UViewport* Viewport;
+	UBOOL      Active;
+	FLOAT      SavedClipX, SavedClipY;
+	INT        SavedSizeX, SavedSizeY;
+	FMatrix    SavedCanvasToScreen, SavedScreenToCanvas;
+};
+
 #endif // UFRONT_AUTOFOV_H
 
 #if SUPPORTS_PRAGMA_PACK

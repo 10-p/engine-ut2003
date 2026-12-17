@@ -55,6 +55,20 @@ IMPLEMENT_CLASS(UGUICharacterList);
 IMPLEMENT_CLASS(UGUIScrollText);
 IMPLEMENT_CLASS(UGUIScrollTextBox);
 
+// The GUI's screen: the viewport, or with UIFit the centred 4:3 rectangle its pages are drawn in.
+static FLOAT GUIScreenX( UViewport* Viewport )
+{
+	INT X, Y, W, H;
+	ufrontUiFitRect( Viewport, X, Y, W, H );
+	return W;
+}
+static FLOAT GUIScreenY( UViewport* Viewport )
+{
+	INT X, Y, W, H;
+	ufrontUiFitRect( Viewport, X, Y, W, H );
+	return H;
+}
+
 // =======================================================================================================================================================
 // =======================================================================================================================================================
 // UGUIController
@@ -628,8 +642,8 @@ UBOOL UGUIController::NativeKeyEvent(BYTE& iKey, BYTE& State, FLOAT Delta )
 	if (Master==NULL || Master->Client==NULL || Master->Client->Viewports.Num()==0 || Master->Client->Viewports(0)==NULL)
 		return false;
 
-	FLOAT ClipX = Master->Client->Viewports(0)->SizeX;
-	FLOAT ClipY = Master->Client->Viewports(0)->SizeY;
+	FLOAT ClipX = GUIScreenX( Master->Client->Viewports(0) );
+	FLOAT ClipY = GUIScreenY( Master->Client->Viewports(0) );
 
 	if ( DELEGATE_IS_SET(OnNeedRawKeyPress) )
 	{
@@ -1268,7 +1282,7 @@ void UGUIComponent::Draw(UCanvas* Canvas)
 		Canvas->Style = Style->RStyles[MenuState];
 
 		if (Style->Fonts[MenuState]!=NULL)
-			Canvas->Font  = Style->Fonts[MenuState]->eventGetFont(Controller->Master->Client->Viewports(0)->SizeX);
+			Canvas->Font  = Style->Fonts[MenuState]->eventGetFont(GUIScreenX(Controller->Master->Client->Viewports(0)));
 	}
 
 	unguard;
@@ -1344,7 +1358,7 @@ FLOAT UGUIComponent::ActualWidth()
 		if ( (bScaleToParent) && (MenuOwner!=NULL) )
 			return MenuOwner->ActualWidth() * WinWidth;
 		else
-			return Controller->Master->Client->Viewports(0)->SizeX * WinWidth;
+			return GUIScreenX(Controller->Master->Client->Viewports(0)) * WinWidth;
 	}
 	else
 		return WinWidth;	
@@ -1377,7 +1391,7 @@ FLOAT UGUIComponent::ActualHeight()
 		if ( (bScaleToParent) && (MenuOwner!=NULL) ) 
 			return MenuOwner->ActualHeight() * WinHeight;
 		else
-			return Controller->Master->Client->Viewports(0)->SizeY * WinHeight;
+			return GUIScreenY(Controller->Master->Client->Viewports(0)) * WinHeight;
 	}
 	else
 		return WinHeight;
@@ -1410,7 +1424,7 @@ FLOAT UGUIComponent::ActualLeft()
 		if ( (bBoundToParent) && (MenuOwner!=NULL) )
 			return MenuOwner->ActualLeft() + (MenuOwner->ActualWidth() * WinLeft);
 		else
-			return Controller->Master->Client->Viewports(0)->SizeX * WinLeft;
+			return GUIScreenX(Controller->Master->Client->Viewports(0)) * WinLeft;
 	}
 	else
 	{
@@ -1448,7 +1462,7 @@ FLOAT UGUIComponent::ActualTop()
 		if ( (bBoundToParent) && (MenuOwner!=NULL) )
 			return MenuOwner->ActualTop() + (MenuOwner->ActualHeight() * WinTop);
 		else
-			return Controller->Master->Client->Viewports(0)->SizeY * WinTop;
+			return GUIScreenY(Controller->Master->Client->Viewports(0)) * WinTop;
 	}
 	else
 	{		
@@ -2979,7 +2993,7 @@ void UGUITabControl::PreDraw(UCanvas* Canvas)
 	FLOAT ATabHeight = TabHeight;
 
 	if (ATabHeight<1)
-		ATabHeight = Controller->Master->Client->Viewports(0)->SizeY * ATabHeight;
+		ATabHeight = GUIScreenY(Controller->Master->Client->Viewports(0)) * ATabHeight;
 
 	FLOAT CompSize, TotalRowSize, RowWidth = ActualWidth();
 

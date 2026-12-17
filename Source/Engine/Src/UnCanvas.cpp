@@ -761,7 +761,9 @@ void UCanvas::DrawActor( AActor* Actor, UBOOL WireFrame, UBOOL ClearZ, FLOAT Dis
 	// UGameEngine::Draw for this.
 	if( Abs( DisplayFOV - Viewport->Actor->FovAngle ) < 0.01f )
 		DisplayFOV = GAutoFovFrameBase;
-	DisplayFOV = ufrontWeaponFov( DisplayFOV, ufrontEffectiveFov( DisplayFOV, Viewport->SizeX, Viewport->SizeY ) );
+	// A UIFit pass that fits its models renders the actor in the 4:3 rectangle.
+	const UBOOL Fit = Viewport->bUiFit && Viewport->bUiFitActors;
+	DisplayFOV = ufrontWeaponFov( DisplayFOV, ufrontEffectiveFov( DisplayFOV, Fit ? Viewport->UiFitW : Viewport->SizeX, Fit ? Viewport->UiFitH : Viewport->SizeY ) );
 
     guard(UCanvas::DrawActor)
 
@@ -781,10 +783,22 @@ void UCanvas::DrawActor( AActor* Actor, UBOOL WireFrame, UBOOL ClearZ, FLOAT Dis
 	OldRendMap = Viewport->Actor->RendMap;
 	if( WireFrame )
 		Viewport->Actor->RendMap = REN_Wire;
+	if( Fit )
+		Viewport->RI->SetViewport(Viewport->UiFitX,Viewport->UiFitY,Viewport->UiFitW,Viewport->UiFitH);
 	if( ClearZ )
 		Viewport->RI->Clear(0,FColor(0,0,0),1,1.0f,0);
     if (Actor) //amb
-	    FActorSceneNode(Viewport,&Viewport->RenderTarget,Actor,CameraActor,CameraLocation,CameraRotation,DisplayFOV).Render(Viewport->RI);
+	{
+		if( Fit )
+		{
+			FAuxRenderTarget FitTarget(Viewport->UiFitW,Viewport->UiFitH,TEXF_RGBA8);
+			FActorSceneNode(Viewport,&FitTarget,Actor,CameraActor,CameraLocation,CameraRotation,DisplayFOV).Render(Viewport->RI);
+		}
+		else
+			FActorSceneNode(Viewport,&Viewport->RenderTarget,Actor,CameraActor,CameraLocation,CameraRotation,DisplayFOV).Render(Viewport->RI);
+	}
+	if( Fit )
+		Viewport->RI->SetViewport(0,0,Viewport->SizeX,Viewport->SizeY);
 	Viewport->Actor->RendMap = OldRendMap;
 //	unclock(GStats.DWORDStats(GEngineStats.STATS_Game_CanvasCycles));
 //	clock(GScriptCycles);
@@ -944,6 +958,13 @@ void UCanvas::execDrawPortal( FFrame& Stack, RESULT_DECL )
 
 	FLOAT	SavedFovAngle = Viewport->Actor->FovAngle;
 
+	// X and Y are on the canvas, which a UIFit pass places at the 4:3 rectangle.
+	if( Viewport->bUiFit )
+	{
+		X += Viewport->UiFitX;
+		Y += Viewport->UiFitY;
+	}
+
 	// Clear the portal viewport.
 
 	FCanvasUtil(&Viewport->RenderTarget,Viewport->RI).DrawTile(
@@ -1000,6 +1021,9 @@ void UCanvas::execWorldToScreen( FFrame& Stack, RESULT_DECL ) // sjs
 	FCanvasUtil			CanvasUtil(&View->RenderTarget,View->RI);
 
 	*(FVector*)Result = CanvasUtil.ScreenToCanvas.TransformFVector(SceneNode.Project(Location));
+	// Projected over the whole viewport; a UIFit pass's canvas starts at the 4:3 rectangle.
+	if( View->bUiFit )
+		*(FVector*)Result -= FVector(View->UiFitX,View->UiFitY,0);
 	unguard;
 }
 IMPLEMENT_FUNCTION( UCanvas, -1, execWorldToScreen );

@@ -2728,7 +2728,7 @@ UClass* UObject::StaticLoadClass( UClass* BaseClass, UObject* InOuter, const TCH
 	catch( const TCHAR* Error )
 	{
 		// Failed.
-		SafeLoadError( LoadFlags, Error, Error );
+		SafeLoadError( LoadFlags, Error, TEXT("%s"), Error );
 		return NULL;
 	}
 	unguard;
@@ -2902,7 +2902,7 @@ void UObject::EndLoad()
 		catch( const TCHAR* Error )
 		{
 			// Any errors here are fatal.
-			appErrorf( Error );
+			appErrorf( TEXT("%s"), Error );
 		}
 	}
 	unguard;

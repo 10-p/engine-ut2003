@@ -52,6 +52,7 @@ UTcpipConnection::UTcpipConnection( SOCKET InSocket, UNetDriver* InDriver, socka
 
 	// Init the connection.
 	State                 = InState;
+	OpenedTime            = appSeconds();
 	MaxPacket			  = WINSOCK_MAX_PACKET;
 	PacketOverhead		  = SLIP_HEADER_SIZE;
 	InitOut();
@@ -191,6 +192,38 @@ UBOOL UTcpNetDriver::InitListen( FNetworkNotify* InNotify, FURL& LocalURL, FStri
 	unguard;
 }
 
+// Whether an address opened as many connections in the last minute as the limit allows; says so once a minute.
+UBOOL UTcpNetDriver::TooManyConnections( sockaddr_in& FromAddr )
+{
+	guard(UTcpNetDriver::TooManyConnections);
+	const INT Limit = MaxConnPerIPPerMinute ? MaxConnPerIPPerMinute : 60;
+	if( Limit<0 )
+		return 0;
+	const DOUBLE Now = appSeconds();
+	DWORD Addr, OtherAddr;
+	IpGetInt( FromAddr.sin_addr, Addr );
+	INT SameIPCount = 0;
+	for( INT i=0; i<ClientConnections.Num(); i++ )
+	{
+		UTcpipConnection* Other = (UTcpipConnection*)ClientConnections(i);
+		IpGetInt( Other->RemoteAddr.sin_addr, OtherAddr );
+		if( OtherAddr==Addr && Other->OpenedTime>Now-60.0 )
+			SameIPCount++;
+	}
+	if( SameIPCount<Limit )
+		return 0;
+	DOUBLE* Logged = RefusedAddrs.Find( Addr );
+	if( !Logged || *Logged<Now-60.0 )
+	{
+		if( RefusedAddrs.Num()>=256 )
+			RefusedAddrs.Empty();
+		RefusedAddrs.Set( Addr, Now );
+		debugf( TEXT("More than %d connections per minute from %s.  Ignoring."), Limit, *IpString(FromAddr.sin_addr) );
+	}
+	return 1;
+	unguard;
+}
+
 void UTcpNetDriver::TickDispatch( FLOAT DeltaTime )
 {
 	guard(UTcpNetDriver::TickDispatch);
@@ -273,7 +306,7 @@ void UTcpNetDriver::TickDispatch( FLOAT DeltaTime )
 		else
 		{
 			// If we didn't find a client connection, maybe create a new one.
-			if( !Connection && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept )
+			if( !Connection && !TooManyConnections( FromAddr ) && Notify->NotifyAcceptingConnection()==ACCEPTC_Accept )
 			{
 				Connection = new UTcpipConnection( Socket, this, FromAddr, USOCK_Open, 0, FURL() );
 				Connection->URL.Host = IpString(FromAddr.sin_addr);
@@ -401,6 +434,7 @@ void UTcpNetDriver::StaticConstructor()
 	guard(UTcpNetDriver::StaticConstructor);
 	new(GetClass(),TEXT("AllowPlayerPortUnreach"),	RF_Public)UBoolProperty (CPP_PROPERTY(AllowPlayerPortUnreach), TEXT("Client"), CPF_Config );
 	new(GetClass(),TEXT("LogPortUnreach"),			RF_Public)UBoolProperty (CPP_PROPERTY(LogPortUnreach        ), TEXT("Client"), CPF_Config );
+	new(GetClass(),TEXT("MaxConnPerIPPerMinute"),	RF_Public)UIntProperty  (CPP_PROPERTY(MaxConnPerIPPerMinute ), TEXT("Client"), CPF_Config );
 	unguard;
 }
 

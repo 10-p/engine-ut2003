@@ -23,6 +23,7 @@ class DLL_EXPORT_CLASS UTcpipConnection : public UNetConnection
 	SOCKET			Socket;
 	UBOOL			OpenedLocally;
 	FResolveInfo*	ResolveInfo;
+	DOUBLE			OpenedTime;
 
 	// Constructors and destructors.
 	UTcpipConnection( SOCKET InSocket, UNetDriver* InDriver, sockaddr_in InRemoteAddr, EConnectionState InState, UBOOL InOpenedLocally, const FURL& InURL );
@@ -45,6 +46,8 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 
 	UBOOL AllowPlayerPortUnreach;
 	UBOOL LogPortUnreach;
+	INT MaxConnPerIPPerMinute;	// New connections from one address in a minute: 0 means 60, below 0 no limit.
+	TMap<DWORD,DOUBLE> RefusedAddrs;	// When an address over the limit was last logged.
 
 	// Variables.
 	sockaddr_in	LocalAddr;
@@ -64,6 +67,7 @@ class DLL_EXPORT_CLASS UTcpNetDriver : public UNetDriver
 
 	// UTcpNetDriver interface.
 	UBOOL InitBase( UBOOL Connect, FNetworkNotify* InNotify, FURL& URL, FString& Error );
+	UBOOL TooManyConnections( sockaddr_in& FromAddr );
 	UTcpipConnection* GetServerConnection();
 	FSocketData GetSocketData();
 };

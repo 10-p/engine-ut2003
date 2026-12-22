@@ -3678,7 +3678,7 @@ UObject* UObject::StaticAllocateObject
 
 #if 1
     // sjs - if transient naming is off, call everything 'NAME_Transient' where appropriate
-    if( InName==NAME_None && !GTransientNaming && (InOuter==GetTransientPackage() || InOuter->IsIn(GetTransientPackage()) || InFlags&RF_Transient) ) // sjs will it work?
+    if( InName==NAME_None && !GTransientNaming && (InOuter==GetTransientPackage() || ( InOuter==NULL || InOuter->IsIn(GetTransientPackage()) ) || InFlags&RF_Transient) ) // sjs will it work?
         InName = NAME_Transient;
 #endif
 

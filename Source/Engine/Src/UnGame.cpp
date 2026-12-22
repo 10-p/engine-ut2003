@@ -1202,7 +1202,7 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 	}
 
 	#if UNICODE
-	catch( TCHAR* CatchError )
+	catch( const TCHAR* CatchError )
 	#else
 	catch( char* CatchError )
 	#endif
@@ -1211,9 +1211,9 @@ ULevel* UGameEngine::LoadMap( const FURL& URL, UPendingLevel* Pending, const TMa
 		EndLoad();
 		Error = CatchError;
         #if UNICODE
-        TCHAR *e = CatchError;
+        const TCHAR *e = CatchError;
         #else
-        TCHAR *e = ANSI_TO_TCHAR(CatchError);
+        const TCHAR *e = ANSI_TO_TCHAR(CatchError);
         #endif
 
 		if (GLevel==GEntry)

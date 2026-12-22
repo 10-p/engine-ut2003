@@ -143,7 +143,11 @@ public:
 				Ar << Sum.Guid << GenerationCount;
 				//!!67 had: return
 				if( Ar.IsLoading() )
+				{
+					if( !Ar.CheckCount( GenerationCount ) )
+						GenerationCount = 0;
 					Sum.Generations = TArray<FGenerationInfo>( GenerationCount );
+				}
 				for( INT i=0; i<GenerationCount; i++ )
 					Ar << Sum.Generations(i);
 			}
@@ -152,7 +156,7 @@ public:
 				INT HeritageCount, HeritageOffset;
 				Ar << HeritageCount << HeritageOffset;
 				INT Saved = Ar.Tell();
-				if( HeritageCount )
+				if( Ar.CheckCount( HeritageCount ) && HeritageCount && HeritageOffset>=0 && HeritageOffset<=Ar.TotalSize() )
 				{
 					Ar.Seek( HeritageOffset );
 					for( INT i=0; i<HeritageCount; i++ )

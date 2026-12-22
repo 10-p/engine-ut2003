@@ -2458,7 +2458,7 @@ ULinkerLoad* UObject::GetPackageLinker
 
 			// Resolve package name from filename.
 			TCHAR Tmp[256], *T=Tmp;
-			appStrcpy( Tmp, InFilename );
+			appStrncpy( Tmp, InFilename, ARRAY_COUNT(Tmp) );
 			while( 1 )
 			{
 				if( appStrstr(T,PATH_SEPARATOR) )

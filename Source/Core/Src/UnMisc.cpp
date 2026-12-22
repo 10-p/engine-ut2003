@@ -1746,10 +1746,12 @@ INT appCreateBitmap( const TCHAR* Pattern, INT Width, INT Height, DWORD* Data, F
 //
 // Find a file.
 //
-UBOOL appFindPackageFile( const TCHAR* In, const FGuid* Guid, TCHAR* Out )
+UBOOL appFindPackageFile( const TCHAR* InIn, const FGuid* Guid, TCHAR* Out )
 {
 	guard(appFindPackageFile);
 	TCHAR Temp[256];
+	TCHAR In[200];
+	appStrncpy( In, InIn, ARRAY_COUNT(In) );	// only 200 chars, allow room for extra path stuff appened to filename.
 
 	// Don't return it if it's a library.
 	if( appStrlen(In)>appStrlen(DLLEXT) && appStricmp( In + appStrlen(In)-appStrlen(DLLEXT), DLLEXT )==0 )

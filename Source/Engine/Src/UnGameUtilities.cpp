@@ -265,7 +265,7 @@ void AActor::execGetMapName( FFrame& Stack, RESULT_DECL )
 				}
 				appStrcat( Tmp, *GSys->Paths(i) );
 				*appStrstr( Tmp, Wildcard )=0;
-				appStrcat( Tmp, *Prefix );
+				appStrcat( Tmp, *Prefix.Left(NAME_SIZE-1) );
 				appStrcat( Tmp, Wildcard );
 				TArray<FString>	TheseNames = GFileManager->FindFiles(Tmp,1,0);
 				for( INT i=0; i<TheseNames.Num(); i++ )
@@ -338,7 +338,7 @@ void AGameInfo::execLoadMapList(FFrame& Stack, RESULT_DECL )
 				}
 				appStrcat( Tmp, *GSys->Paths(i) ); 
 				*appStrstr( Tmp, Wildcard )=0;
-				appStrcat( Tmp, *Prefix );
+				appStrcat( Tmp, *Prefix.Left(NAME_SIZE-1) );
 				appStrcat( Tmp, Wildcard );
 				TArray<FString>	TheseNames = GFileManager->FindFiles(Tmp,1,0);
 				for( INT j=0; j<TheseNames.Num(); j++ )

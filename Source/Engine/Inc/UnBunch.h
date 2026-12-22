@@ -54,7 +54,9 @@ public:
 	:	FBitReader	()
 	,	Next		( NULL )
 	,	Connection  ( InConnection )
-	{}
+	{
+		ArMaxSerializeSize = 10000;		// Crash protection: the max string size serializable on this archive is 10000 bytes.
+	}
 	FArchive& operator<<( FName& Name );
 	FArchive& operator<<( UObject*& Object );
 };

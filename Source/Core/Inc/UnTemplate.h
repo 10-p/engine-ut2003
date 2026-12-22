@@ -1367,14 +1367,14 @@ public:
 	FString Caps() const
 	{
 		FString New( **this );
-		for( INT i=0; i<ArrayNum; i++ )
+		for( INT i=0; i<New.ArrayNum; i++ )
 			New(i) = appToUpper(New(i));
 		return New;
 	}
 	FString Locs() const
 	{
 		FString New( **this );
-		for( INT i=0; i<ArrayNum; i++ )
+		for( INT i=0; i<New.ArrayNum; i++ )
 			New(i) = appToLower(New(i));
 		return New;
 	}

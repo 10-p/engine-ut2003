@@ -250,6 +250,14 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 	Ar << AR_INDEX(SaveNum);
 	if( Ar.IsLoading() )
 	{
+		// Protect against network packets allocating too much memory
+		if( Ar.ArMaxSerializeSize && (SaveNum>Ar.ArMaxSerializeSize || SaveNum<-Ar.ArMaxSerializeSize) )
+		{
+			Ar.ArIsError = 1;
+			Ar.ArIsCriticalError = 1;
+			return Ar;
+		}
+
 		A.ArrayMax = A.ArrayNum = Abs(SaveNum);
 		A.Realloc( sizeof(TCHAR) );
 		if( SaveNum>=0 )
@@ -258,6 +266,12 @@ CORE_API FArchive& operator<<( FArchive& Ar, FString& A )
 		else
 			for( INT i=0; i<A.Num(); i++ )
 				{UNICHAR UCh; Ar << UCh; A(i)=FromUnicode(UCh);}
+		if( A.Num() )
+		{
+			// The text ends at its first zero, whatever was read.
+			A(A.Num()-1) = 0;
+			A.ArrayNum = appStrlen( &A(0) ) + 1;
+		}
 		if( Ar.IsLoading() && A.Num()==1 )
 			A.Empty();
 	}

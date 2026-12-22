@@ -243,7 +243,8 @@ public:
 	{
 		// Move file manually.
 		guard(FFileManagerGeneric::Move);
-		if( !Copy(Dest,Src,ReplaceExisting,EvenIfReadOnly,Attributes,FILECOPY_Normal,NULL) )
+		// Copy answers COPY_OK, which is 0, when it copied.
+		if( Copy(Dest,Src,ReplaceExisting,EvenIfReadOnly,Attributes,FILECOPY_Normal,NULL) != COPY_OK )
 			return 0;
 		Delete( Src, 1, 1 );
 		return 1;

@@ -973,6 +973,8 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			bJustSpawned = 0;
 			Actor->eventPostNetBeginPlay();
 		}
+		if ( !Actor )
+			return;	// destroyed by its own properties
 
 		// Handle function calls.
 		if( FieldCache && FlagCast<UFunction,CLASS_IsAUFunction>(FieldCache->Field) )
@@ -1028,6 +1030,11 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			// Next.
 			RepIndex   = Bunch.ReadInt( ClassCache->GetMaxIndex() );
 			FieldCache = Bunch.IsError() ? NULL : ClassCache->GetFromIndex( RepIndex );
+			if ( !Actor )
+			{
+				// actor was destroyed when replicated function was called
+				return;
+			}
 			unguard;
 		}
 		else if( FieldCache )

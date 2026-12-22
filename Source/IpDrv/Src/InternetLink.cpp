@@ -804,6 +804,7 @@ FArchiveTcpReader::FArchiveTcpReader( FTcpLink* InLink  )
 {
 	ArIsLoading = 1;
 	AtPacketEnd = 0;
+	ArMaxSerializeSize = 10000;
 }
 
 void FArchiveTcpReader::Serialize( void* V, INT Length )
@@ -1055,6 +1056,7 @@ FArchiveUdpReader::FArchiveUdpReader( BYTE* InData, INT InLength )
 ,	Length(InLength)
 {
 	ArIsLoading = 1;
+	ArMaxSerializeSize = Max( InLength, 1 );	// no text or list is longer than its datagram
 
 	//!! OLDVER
 	INT Version;
@@ -1077,7 +1079,7 @@ FArchiveUdpReader::FArchiveUdpReader( BYTE* InData, INT InLength )
 void FArchiveUdpReader::Serialize( void* V, INT l )
 {
 	guard(FArchiveUdpReader::Serialize);
-	if( l <= Length )
+	if( l>=0 && l<=Length )
 	{
         appMemcpy( V, Data, l );
 		Data += l;

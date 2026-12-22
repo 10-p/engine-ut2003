@@ -591,6 +591,7 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		{
 			if( URL.Map.Right(4)!=TEXT(".dem") )
 				URL.Map += TEXT(".dem");
+			URL.Map = appScriptFilename( *URL.Map );
 			debugf( TEXT("Attempting to record demo %s"), *URL.Map );
 			UClass* DemoDriverClass = StaticLoadClass( UNetDriver::StaticClass(), NULL, TEXT("ini:Engine.Engine.DemoRecordingDevice"), NULL, LOAD_NoFail, NULL );
 			DemoRecDriver           = ConstructObject<UNetDriver>( DemoDriverClass );

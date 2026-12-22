@@ -1189,6 +1189,11 @@ UBOOL USystem::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	}
 	else if( ParseCommand( &Cmd, TEXT("RELAUNCH") ) )
 	{
+		if( GIsNetClient )
+		{
+			Ar.Logf( TEXT("RELAUNCH: not while playing on a server") );
+			return 1;
+		}
 		debugf( TEXT("Relaunch: %s"), Cmd );
 		GConfig->Flush( 0 );
 
@@ -2148,6 +2153,15 @@ void appLaunchURL( const TCHAR* URL, const TCHAR* Parms, FString* Error )
 {
 	guard(appLaunchURL);
 
+	// Web pages, and the game's own programs outside a server's level.
+	if( !appIsWebURL(URL) && (GIsNetClient || appStrchr(URL,':')) )
+	{
+		debugf( NAME_Warning, TEXT("Not opening %s: not a web address"), URL );
+		if( Error )
+			*Error = LocalizeError(TEXT("UrlFailed"),TEXT("Core"));
+		return;
+	}
+
 #if MACOSX
 
     // DO NOT MERGE INTO WARFARE    
@@ -2233,6 +2247,7 @@ void appLaunchURL( const TCHAR* URL, const TCHAR* Parms, FString* Error )
 
         fprintf(stderr, "Couldn't find any browser to launch!\n");
         fprintf(stderr, "Please set the environment variable BROWSER next time.\n");
+        return;
     }
 
 #endif

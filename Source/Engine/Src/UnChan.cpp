@@ -804,6 +804,13 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		UObject* Object;
 		Bunch << Object;
 		AActor* InActor = Cast<AActor>( Object );
+		if( InActor && ((!InActor->bStatic && !InActor->bNoDelete) || InActor->XLevel!=Level) )
+		{
+			// Only the level's persistent actors are sent by reference: this one has another channel, or no level.
+			debugf( NAME_DevNet, TEXT("Received a reference to %s for a new channel"), InActor->GetFullName() );
+			Broken = 1;
+			return;
+		}
 		if( InActor==NULL )
 		{
 			// Transient actor.
@@ -825,8 +832,11 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
             InActor = Level->SpawnActor( ActorClass, NAME_None, Location, Rotation, NULL, 1, 1 ); // sjs
 			bJustSpawned = 1;
 			if ( !InActor )
+			{
 				debugf(TEXT("Couldn't spawn %s high detail %d"),ActorClass->GetName(), ActorClass->GetDefaultActor()->bHighDetail );
-			check(InActor);
+				Broken = 1;
+				return;
+			}
 		}
 		debugf( NAME_DevNetTraffic, TEXT("      Spawn %s:"), InActor->GetFullName() );
 		SetChannelActor( InActor );
@@ -874,6 +884,13 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			BYTE Element=0;
 			if( It->ArrayDim != 1 )
 				Bunch << Element;
+			if( Element >= It->ArrayDim )
+			{
+				// Not an element of this property.
+				debugf( NAME_DevNet, TEXT("Received element %i of %s in %s"), Element, It->GetName(), Actor->GetFullName() );
+				Bunch.SetInError();
+				return;
+			}
 
 			// Pointer to destiation.
 			BYTE* DestActor  = (BYTE*)Actor;
@@ -919,6 +936,21 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			INT   Offset = It->Offset + Element*It->ElementSize;
 			BYTE* Data   = DestActor ? (DestActor + Offset) : NewZeroed<BYTE>(GMem,It->ElementSize);
 			It->NetSerializeItem( Bunch, Connection->PackageMap, Data );
+			// An owner or a base that this actor owns or carries, itself or further up, is none.
+			if( Data==(BYTE*)&Actor->Owner )
+				for( AActor* Top=Actor->Owner; Top; Top=Top->Owner )
+					if( Top==Actor )
+					{
+						Actor->Owner = NULL;
+						break;
+					}
+			if( Data==(BYTE*)&Actor->Base )
+				for( AActor* Top=Actor->Base; Top; Top=Top->Base )
+					if( Top==Actor )
+					{
+						Actor->Base = NULL;
+						break;
+					}
 			if( DestRecent )
 				It->CopySingleValue( DestRecent + Offset, Data );
 			Mark.Pop();

@@ -3920,7 +3920,7 @@ private:
 
 		// Contents of pointer might have been modified.
 		// Copy the results back into the misaligned pointer.
-		appMemcpy(&Object, &Obj, sizeof(INT));
+		appMemcpy(&Object, &Obj, sizeof(UObject*));
 		return *this;
 		unguardSlow;
 	}

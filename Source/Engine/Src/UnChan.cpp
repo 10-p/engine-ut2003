@@ -154,6 +154,12 @@ void UChannel::Destroy()
 	check(Connection->Channels[ChIndex]==this);
 
 	// Free any pending incoming and outgoing bunches.
+	// (nothing is merged into the last of them any more)
+	if( Connection->LastOut.ChIndex==ChIndex )
+	{
+		Connection->LastOutBunch = NULL;
+		Connection->AllowMerge = 0;
+	}
 	for( FOutBunch* Out=OutRec, *NextOut; Out; Out=NextOut )
 		{NextOut = Out->Next; delete Out;}
 	for( FInBunch* In=InRec, *NextIn; In; In=NextIn )
@@ -685,8 +691,7 @@ void UActorChannel::Destroy()
 	if( Connection->Driver->ServerConnection )
 	{
 		check(!Actor || Actor->IsValid());
-		check(Level);
-		check(Level->IsValid());
+		check(!Level || Level->IsValid());	// (none while the connection is pending)
 		check(Connection);
 		check(Connection->IsValid());
 		check(Connection->Driver);
@@ -968,7 +973,7 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 		// Process important changed properties.
 		Actor->PostNetReceive();
 
-		if ( bJustSpawned )
+		if( bJustSpawned && Actor )
 		{
 			bJustSpawned = 0;
 			Actor->eventPostNetBeginPlay();

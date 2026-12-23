@@ -770,9 +770,9 @@ void UObject::execAssert( FFrame& Stack, RESULT_DECL )
 	DWORD Value=0;
 	Stack.Step( Stack.Object, &Value );
 
-	// Check it.
+	// Check it. What a server sends may fail one: its client goes on.
 	if( !Value )
-		Stack.Logf( NAME_Critical, TEXT("Assertion failed, line %i"), wLine );
+		Stack.Logf( GIsNetClient ? NAME_ScriptWarning : NAME_Critical, TEXT("Assertion failed, line %i"), wLine );
 
 	unguardexecSlow;
 }

@@ -71,8 +71,14 @@ public:
 	GLuint						BoundFramebuffer,
 								BoundProgram,
 								BoundTexture[GL4_MAX_STAGES*2][2],	// 2D, cube
-								BoundSampler[GL4_MAX_STAGES*2];
+								BoundSampler[GL4_MAX_STAGES*2],
+								BoundBuffer[2];				// vertices, indices
 	INT							ActiveUnit;
+	GLenum						BlendSrc,
+								BlendDest,
+								DepthFunc,
+								CullFace;					// 0: none
+	UBOOL						DepthWrites;
 	DWORD						EnabledAttributes;
 
 	UOpenGL4RenderDevice();
@@ -105,12 +111,19 @@ public:
 	void UploadBGRA(GLenum Target,INT Level,INT X,INT Y,INT Width,INT Height,const void* Data,UBOOL Create);
 
 	// Binding, without the calls that change nothing.
-	void BindTexture(INT Unit,GLenum Target,GLuint Texture);
+	void BindTexture(INT Unit,GLenum Target,GLuint Texture);	// leaves the unit active, for an upload
+	void UseTexture(INT Unit,GLenum Target,GLuint Texture) { if( BoundTexture[Unit][Target == GL_TEXTURE_CUBE_MAP ? 1 : 0] != Texture ) BindTexture( Unit, Target, Texture ); }
 	void BindSampler(INT Unit,UBOOL Mips,UBOOL Anisotropic,UBOOL ClampU,UBOOL ClampV);
 	void BindFramebuffer(GLuint Framebuffer);
 	void UseProgram(GLuint Program);
 	void EnableAttributes(DWORD Attributes);
 	void DeleteTexture(GLuint Texture);
+	void BindBuffer(GLenum Target,GLuint Buffer);
+	void DeleteBuffer(GLuint Buffer);
+	void SetBlendFunc(GLenum Src,GLenum Dest);
+	void SetDepthFunc(GLenum Func);
+	void SetDepthMask(UBOOL Writes);
+	void SetCullFace(GLenum Face);
 	void DeleteFramebuffer(GLuint Framebuffer);
 
 private:

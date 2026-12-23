@@ -27,6 +27,7 @@ FGL4RenderInterface::FGL4RenderInterface(UOpenGL4RenderDevice* InRenDev)
 	Lights.Revision		= 0;
 	CurrentProgram		= NULL;
 	NumTexCoords		= 0;
+	CommittedArrays.NumStreams = INDEX_NONE;
 
 	SavedStateIndex	= 0;
 	CurrentState	= &SavedStates[SavedStateIndex];
@@ -87,7 +88,7 @@ void FGL4RenderInterface::PopState()
 	if( OldState.ZBias != CurrentState->ZBias )
 		SetZBias( CurrentState->ZBias );
 	ApplyCullMode( CurrentState->CullMode );
-	GL4.DepthMask( CurrentState->ZWrite ? GL_TRUE : GL_FALSE );
+	RenDev->SetDepthMask( CurrentState->ZWrite );
 
 	// Release the popped state's passes.
 	for( INT PassIndex=0; PassIndex<ARRAY_COUNT(OldState.MaterialPasses) && OldState.MaterialPasses[PassIndex]; PassIndex++ )
@@ -180,13 +181,13 @@ void FGL4RenderInterface::Clear(UBOOL UseColor,FColor Color,UBOOL UseDepth,FLOAT
 	if( UseDepth )
 	{
 		// A clear writes depth only with the depth mask on.
-		GL4.DepthMask( GL_TRUE );
+		RenDev->SetDepthMask( 1 );
 		GL4.ClearDepthf( Depth );
 		ClearFlags |= GL_DEPTH_BUFFER_BIT;
 	}
 	GL4.Clear( ClearFlags );
 	if( UseDepth )
-		GL4.DepthMask( CurrentState->ZWrite ? GL_TRUE : GL_FALSE );
+		RenDev->SetDepthMask( CurrentState->ZWrite );
 
 	unguard;
 }
@@ -212,13 +213,7 @@ void FGL4RenderInterface::ApplyCullMode(ECullMode CullMode)
 {
 	guard(FGL4RenderInterface::ApplyCullMode);
 
-	if( CullMode == CM_None )
-		GL4.Disable( GL_CULL_FACE );
-	else
-	{
-		GL4.Enable( GL_CULL_FACE );
-		GL4.CullFace( CullMode == CM_CW ? GL_BACK : GL_FRONT );
-	}
+	RenDev->SetCullFace( CullMode == CM_None ? 0 : CullMode == CM_CW ? GL_BACK : GL_FRONT );
 
 	unguard;
 }
@@ -436,10 +431,10 @@ void FGL4RenderInterface::SetMaterialBlending( FGL4MaterialState* State )
 	if( CurrentState->CurrentMaterialState == State )
 		return;
 
-	GL4.DepthFunc( State->ZTest ? GL_LEQUAL : GL_ALWAYS );
-	GL4.DepthMask( State->ZWrite ? GL_TRUE : GL_FALSE );
+	RenDev->SetDepthFunc( State->ZTest ? GL_LEQUAL : GL_ALWAYS );
+	RenDev->SetDepthMask( State->ZWrite );
 	ApplyCullMode( State->TwoSided ? CM_None : CurrentState->CullMode );
-	GL4.BlendFunc( State->SrcBlend, State->DestBlend );
+	RenDev->SetBlendFunc( State->SrcBlend, State->DestBlend );
 
 	CurrentState->ZTest		= State->ZTest;
 	CurrentState->ZWrite	= State->ZWrite;
@@ -451,16 +446,16 @@ void FGL4RenderInterface::SetMaterialBlending( FGL4MaterialState* State )
 		{
 			if( Stage.Texture->IsCubemap )
 			{
-				RenDev->BindTexture( GL4_MAX_STAGES + s, GL_TEXTURE_CUBE_MAP, Stage.Texture->TextureID );
+				RenDev->UseTexture( GL4_MAX_STAGES + s, GL_TEXTURE_CUBE_MAP, Stage.Texture->TextureID );
 				RenDev->BindSampler( GL4_MAX_STAGES + s, Stage.Texture->HasMips, 0, 1, 1 );
 				continue;
 			}
-			RenDev->BindTexture( s, GL_TEXTURE_2D, Stage.Texture->TextureID );
+			RenDev->UseTexture( s, GL_TEXTURE_2D, Stage.Texture->TextureID );
 			RenDev->BindSampler( s, Stage.Texture->HasMips, Stage.Texture->HasMips || Stage.Texture->RenderTargetSurface, Stage.TextureAddressU == GL_CLAMP_TO_EDGE, Stage.TextureAddressV == GL_CLAMP_TO_EDGE );
 		}
 		else
 		{
-			RenDev->BindTexture( s, GL_TEXTURE_2D, RenDev->NullTextureID );
+			RenDev->UseTexture( s, GL_TEXTURE_2D, RenDev->NullTextureID );
 			RenDev->BindSampler( s, 0, 0, 1, 1 );
 		}
 	}
@@ -588,9 +583,9 @@ UBOOL FGL4RenderInterface::SetProgram( FGL4MaterialState* State )
 		{
 			const UBOOL IsUsed = s < Key.NumStages, IsCube = Key.Stages[s].Target == GL4T_Cube;
 			if( !IsUsed || IsCube )
-				RenDev->BindTexture( s, GL_TEXTURE_2D, RenDev->NullTextureID );
+				RenDev->UseTexture( s, GL_TEXTURE_2D, RenDev->NullTextureID );
 			if( !IsUsed || !IsCube )
-				RenDev->BindTexture( GL4_MAX_STAGES + s, GL_TEXTURE_CUBE_MAP, RenDev->NullCubeID );
+				RenDev->UseTexture( GL4_MAX_STAGES + s, GL_TEXTURE_CUBE_MAP, RenDev->NullCubeID );
 		}
 		// The bindings above are not the next pass's, unless it sets them.
 		CurrentState->CurrentMaterialState = NULL;
@@ -927,6 +922,7 @@ void FGL4RenderInterface::CommitMatrices()
 {
 	guard(FGL4RenderInterface::CommitMatrices);
 
+	const FGL4TransformUniforms Old = Transforms;
 	Transforms.LocalToCamera = CurrentState->LocalToWorld * CurrentState->WorldToCamera;
 	Transforms.LocalToScreen = Transforms.LocalToCamera * CurrentState->CameraToScreen;
 
@@ -945,7 +941,7 @@ void FGL4RenderInterface::CommitMatrices()
 	}
 
 	// 0 is a new program's.
-	if( ++Transforms.Revision == 0 )
+	if( (!Old.Revision || appMemcmp( &Old, &Transforms, sizeof(Old) ) != 0) && ++Transforms.Revision == 0 )
 		Transforms.Revision = 1;
 	MatricesDirty = 0;
 
@@ -959,6 +955,7 @@ void FGL4RenderInterface::CommitLights()
 {
 	guard(FGL4RenderInterface::CommitLights);
 
+	const FGL4LightUniforms Old = Lights;
 	Lights.NumLights	= 0;
 	Lights.Ambient		= CurrentState->AmbientLightColor.Plane();
 	for( INT i=0; i<GL4_MAX_LIGHTS; i++ )
@@ -983,7 +980,11 @@ void FGL4RenderInterface::CommitLights()
 		}
 	}
 
-	if( ++Lights.Revision == 0 )
+	const INT Size = Lights.NumLights * sizeof(FPlane);
+	const UBOOL Same = Old.Revision && Old.NumLights == Lights.NumLights && appMemcmp( &Old.Ambient, &Lights.Ambient, sizeof(FPlane) ) == 0
+		&& appMemcmp( Old.Position, Lights.Position, Size ) == 0 && appMemcmp( Old.Diffuse, Lights.Diffuse, Size ) == 0
+		&& appMemcmp( Old.Attenuation, Lights.Attenuation, Size ) == 0 && appMemcmp( Old.Spot, Lights.Spot, Size ) == 0;
+	if( !Same && ++Lights.Revision == 0 )
 		Lights.Revision = 1;
 	LightsDirty = 0;
 
@@ -997,6 +998,27 @@ void FGL4RenderInterface::CommitStreams( INT FirstVertex )
 {
 	guard(FGL4RenderInterface::CommitStreams);
 
+	ArraysDirty = 0;
+
+	// The attributes may point there already.
+	UBOOL Same = CommittedArrays.NumStreams == CurrentState->NumStreams && CommittedArrays.FirstVertex == FirstVertex
+			&& !CommittedArrays.UseStaticLighting == !CurrentState->UseStaticLighting && !CommittedArrays.UseDynamicLighting == !CurrentState->UseDynamicLighting;
+	for( INT i=0; i<CurrentState->NumStreams && Same; i++ )
+		Same = CommittedArrays.Buffers[i] == CurrentState->Streams[i]->Buffer && CommittedArrays.Strides[i] == CurrentState->StreamStrides[i]
+			&& CommittedArrays.Declarations[i] == CurrentState->Declarations[i];
+	if( Same )
+		return;
+	CommittedArrays.NumStreams			= CurrentState->NumStreams;
+	CommittedArrays.FirstVertex			= FirstVertex;
+	CommittedArrays.UseStaticLighting	= CurrentState->UseStaticLighting;
+	CommittedArrays.UseDynamicLighting	= CurrentState->UseDynamicLighting;
+	for( INT i=0; i<CurrentState->NumStreams; i++ )
+	{
+		CommittedArrays.Buffers[i]		= CurrentState->Streams[i]->Buffer;
+		CommittedArrays.Strides[i]		= CurrentState->StreamStrides[i];
+		CommittedArrays.Declarations[i]	= CurrentState->Declarations[i];
+	}
+
 	DWORD	Attributes	= 0;
 	UBOOL	HasDiffuse	= 0;
 	NumTexCoords		= 0;
@@ -1007,7 +1029,7 @@ void FGL4RenderInterface::CommitStreams( INT FirstVertex )
 		const INT						Stride		= CurrentState->StreamStrides[StreamIndex];
 		size_t							Offset		= (size_t)Stride * FirstVertex;
 
-		GL4.BindBuffer( GL_ARRAY_BUFFER, CurrentState->Streams[StreamIndex]->Buffer );
+		RenDev->BindBuffer( GL_ARRAY_BUFFER, CurrentState->Streams[StreamIndex]->Buffer );
 		for( INT i=0; i<Declaration.NumComponents; i++ )
 		{
 			const FVertexComponent&	Component	= Declaration.Components[i];
@@ -1055,8 +1077,6 @@ void FGL4RenderInterface::CommitStreams( INT FirstVertex )
 		GL4.VertexAttrib4f( GL4ATTR_Color, Value, Value, Value, Value );
 	}
 
-	ArraysDirty = 0;
-
 	unguard;
 }
 
@@ -1095,7 +1115,7 @@ void FGL4RenderInterface::DrawPrimitive(EPrimitiveType PrimitiveType,INT FirstIn
 	// Without an index buffer the attributes start at this draw's first vertex.
 	ArraysDirty = !IndexBuffer;
 	if( IndexBuffer )
-		GL4.BindBuffer( GL_ELEMENT_ARRAY_BUFFER, IndexBuffer->Buffer );
+		RenDev->BindBuffer( GL_ELEMENT_ARRAY_BUFFER, IndexBuffer->Buffer );
 
 	for( INT Pass=0; Pass<CurrentState->NumMaterialPasses; Pass++ )
 	{

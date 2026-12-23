@@ -247,6 +247,18 @@ public:
 	INT							NumTexCoords,
 								TexCoordSize[GL4_MAX_TEXCOORDS];
 
+	// What the vertex attributes point at (CommitStreams).
+	struct
+	{
+		INT						NumStreams,				// INDEX_NONE: not known
+								FirstVertex;
+		UBOOL					UseStaticLighting,
+								UseDynamicLighting;
+		GLuint					Buffers[16];
+		INT						Strides[16];
+		FGL4StreamDeclaration	Declarations[16];
+	}							CommittedArrays;
+
 
 	// Constructor.
 	FGL4RenderInterface(UOpenGL4RenderDevice* InRenDev);

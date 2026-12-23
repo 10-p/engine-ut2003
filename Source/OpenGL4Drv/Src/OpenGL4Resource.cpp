@@ -365,7 +365,7 @@ FGL4VertexStream::FGL4VertexStream(UOpenGL4RenderDevice* InRenDev,QWORD InCacheI
 
 FGL4VertexStream::~FGL4VertexStream()
 {
-	GL4.DeleteBuffers( 1, &Buffer );
+	RenDev->DeleteBuffer( Buffer );
 }
 
 void FGL4VertexStream::Cache(FVertexStream* SourceStream,UBOOL Dynamic)
@@ -396,7 +396,7 @@ void FGL4VertexStream::Cache(FVertexStream* SourceStream,UBOOL Dynamic)
 		}
 	}
 
-	GL4.BindBuffer( GL_ARRAY_BUFFER, Buffer );
+	RenDev->BindBuffer( GL_ARRAY_BUFFER, Buffer );
 	GL4.BufferData( GL_ARRAY_BUFFER, Size, Data, Dynamic ? GL_STREAM_DRAW : SourceStream->HintDynamic() ? GL_DYNAMIC_DRAW : GL_STATIC_DRAW );
 
 	CachedRevision	= SourceStream->GetRevision();
@@ -419,7 +419,7 @@ FGL4IndexBuffer::FGL4IndexBuffer(UOpenGL4RenderDevice* InRenDev,QWORD InCacheId)
 
 FGL4IndexBuffer::~FGL4IndexBuffer()
 {
-	GL4.DeleteBuffers( 1, &Buffer );
+	RenDev->DeleteBuffer( Buffer );
 }
 
 void FGL4IndexBuffer::Cache(FIndexBuffer* SourceIndexBuffer,UBOOL Dynamic)
@@ -431,7 +431,7 @@ void FGL4IndexBuffer::Cache(FIndexBuffer* SourceIndexBuffer,UBOOL Dynamic)
 	const INT	Size = Max( 2, SourceIndexBuffer->GetSize() );
 	void*		Data = RenDev->Scratch( Size );
 	SourceIndexBuffer->GetContents( Data );
-	GL4.BindBuffer( GL_ELEMENT_ARRAY_BUFFER, Buffer );
+	RenDev->BindBuffer( GL_ELEMENT_ARRAY_BUFFER, Buffer );
 	GL4.BufferData( GL_ELEMENT_ARRAY_BUFFER, Size, Data, Dynamic ? GL_STREAM_DRAW : GL_STATIC_DRAW );
 
 	CachedRevision	= SourceIndexBuffer->GetRevision();

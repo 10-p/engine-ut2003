@@ -33,6 +33,7 @@ void UOpenGL4RenderDevice::StaticConstructor()
 	new(GetClass(),TEXT("LevelOfAnisotropy"),	RF_Public)UFloatProperty( CPP_PROPERTY(LevelOfAnisotropy	), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("UseTrilinear"),		RF_Public)UBoolProperty ( CPP_PROPERTY(UseTrilinear			), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("UseVSync"),			RF_Public)UBoolProperty ( CPP_PROPERTY(UseVSync				), TEXT("Options"), CPF_Config );
+	new(GetClass(),TEXT("ReduceMouseLag"),		RF_Public)UBoolProperty ( CPP_PROPERTY(ReduceMouseLag		), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("UseRenderTargets"),	RF_Public)UBoolProperty ( CPP_PROPERTY(UseRenderTargets		), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("UseHardwareGamma"),	RF_Public)UBoolProperty ( CPP_PROPERTY(UseHardwareGamma		), TEXT("Options"), CPF_Config );
 	new(GetClass(),TEXT("UseBicubicLightmaps"),	RF_Public)UBoolProperty ( CPP_PROPERTY(UseBicubicLightmaps	), TEXT("Options"), CPF_Config );
@@ -47,6 +48,7 @@ void UOpenGL4RenderDevice::StaticConstructor()
 	LevelOfAnisotropy	= 16.f;		// clamped to the GPU's maximum
 	UseTrilinear		= 1;
 	UseVSync			= 0;
+	ReduceMouseLag		= 0;
 	UseRenderTargets	= 1;
 	UseHardwareGamma	= 0;		// the ramp is the display's, not the game's
 	UseBicubicLightmaps	= 1;
@@ -689,6 +691,8 @@ void UOpenGL4RenderDevice::Present(UViewport* Viewport)
 {
 	guard(UOpenGL4RenderDevice::Present);
 
+	if( ReduceMouseLag && !GIsBenchmarking )
+		GL4.Finish();
 #if defined(__EMSCRIPTEN__) && defined(__EMSCRIPTEN_PTHREADS__)
 	// The viewport makes the context with explicitSwapControl.
 	emscripten_webgl_commit_frame();

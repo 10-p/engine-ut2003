@@ -44,6 +44,7 @@ public:
 								LevelOfAnisotropy;
 	UBOOL						UseTrilinear,
 								UseVSync,
+								ReduceMouseLag,		// a frame waits for the GPU before it is shown
 								UseRenderTargets,
 								UseHardwareGamma,
 								UseBicubicLightmaps,

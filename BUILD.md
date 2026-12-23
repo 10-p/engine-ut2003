@@ -203,9 +203,9 @@ the first two replacements off.
   `UseGeneralShader=True` there, or `-GENERALSHADER` for one run, draws with the general program only;
   `-WAITFORSHADERS` waits for each pass's own, and `-UFRONTLOG` logs what is built. Without S3TC the device
   decompresses DXT textures to RGBA8. World-space texture coordinates and spotlight directions follow D3D9Drv.
-  Terrain is drawn in one pass: `UTerrainSector::GenerateMergedPasses` groups the triangles by the layers they show and
-  `SetTerrainLayers` blends up to four bitmap layers in one program. `-SEPARATETERRAIN` draws a pass for each layer, as
-  the other devices do.
+  Terrain layers are blended in one pass: `ATerrainInfo::GenerateMergedPasses` groups the triangles by the layers they
+  show and `SetTerrainLayers` blends up to four bitmap layers in one program; triangles whose layers few others share
+  have a pass for each layer. `-SEPARATETERRAIN` draws a pass for each layer everywhere, as the other devices do.
 - DXT textures (GL4ESDrv) go to the GPU as they are where it has S3TC. Where it has not, gl4es transcodes them at
   upload to ASTC 4x4 (decoded at 8-bit precision where the GPU offers it) or ETC2, and only with neither decodes them
   to RGBA8 (`LIBGL_AVOID16BITS`). The transcode happens in the texture precache at level load (`Finished precaching

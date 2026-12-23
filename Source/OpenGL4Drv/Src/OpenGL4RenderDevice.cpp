@@ -195,7 +195,7 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 
 	GL4.GetIntegerv( GL_MAX_TEXTURE_SIZE, &MaxTextureSize );
 	GL4.GetIntegerv( GL_MAX_TEXTURE_IMAGE_UNITS, &NumTextureUnits );
-	NumTextureUnits = Min( NumTextureUnits, Clamp( MaxTextureUnits < 1 ? 8 : MaxTextureUnits, 2, GL4_MAX_STAGES ) );
+	NumTextureUnits = Min( NumTextureUnits, UseTextureUnits() );
 
 	// One extension on the desktop and most ES drivers; ANGLE and WebGL have their own names.
 	SupportsS3TC = FindExt( "GL_EXT_texture_compression_s3tc" )
@@ -246,7 +246,6 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 		GL4.MaxShaderCompilerThreads( 0xffffffff );
 	GeneralProgramOnly = UseGeneralShader || ParseParam( appCmdLine(), TEXT("GENERALSHADER") );
 	WaitForPrograms = ParseParam( appCmdLine(), TEXT("WAITFORSHADERS") );
-	SeparateTerrainLayers = ParseParam( appCmdLine(), TEXT("SEPARATETERRAIN") );
 
 	debugf( TEXT("OpenGL4: %s, %i texture units, S3TC %s, anisotropy %i, %i samples, lightmap filter %s, background shader builds %s"),
 		IsES ? TEXT("GLSL ES 3.00") : TEXT("GLSL 4.10"), NumTextureUnits, SupportsS3TC ? TEXT("yes") : TEXT("no (textures are decompressed)"),
@@ -265,10 +264,10 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 	appMemzero( BoundTexture, sizeof(BoundTexture) );
 	appMemzero( BoundSampler, sizeof(BoundSampler) );
 	GL4.BindFramebuffer( GL_FRAMEBUFFER, 0 );
+	GL4.UseProgram( 0 );
 	GL4.BindBuffer( GL_ARRAY_BUFFER, 0 );
 	appMemzero( BoundBuffer, sizeof(BoundBuffer) );
 	RenderInterface.CommittedArrays.NumStreams = INDEX_NONE;
-	GL4.UseProgram( 0 );
 
 	GL4.GenVertexArrays( 1, &VertexArray );
 	GL4.BindVertexArray( VertexArray );
@@ -311,12 +310,12 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 	GL4.PolygonOffset( 0.f, 0.f );
 	GL4.Enable( GL_SCISSOR_TEST );
 	GL4.Disable( GL_DITHER );
+	GL4.Disable( GL_CULL_FACE );
 	DepthWrites	= 1;
 	DepthFunc	= GL_LEQUAL;
 	BlendSrc	= GL_ONE;
 	BlendDest	= GL_ZERO;
 	CullFace	= 0;
-	GL4.Disable( GL_CULL_FACE );
 
 	ValidContext = 1;
 	Programs.Init( this );
@@ -526,6 +525,7 @@ void UOpenGL4RenderDevice::DeleteFramebuffer(GLuint Framebuffer)
 		BindFramebuffer( 0 );
 	GL4.DeleteFramebuffers( 1, &Framebuffer );
 }
+
 void UOpenGL4RenderDevice::BindBuffer(GLenum Target,GLuint Buffer)
 {
 	GLuint& Bound = BoundBuffer[Target == GL_ELEMENT_ARRAY_BUFFER ? 1 : 0];
@@ -589,7 +589,6 @@ void UOpenGL4RenderDevice::SetCullFace(GLenum Face)
 	}
 	CullFace = Face;
 }
-
 
 /*-----------------------------------------------------------------------------
 	Gamma.
@@ -704,8 +703,8 @@ void UOpenGL4RenderDevice::ReadPixels(UViewport* Viewport,FColor* Pixels,UBOOL F
 FRenderCaps* UOpenGL4RenderDevice::GetRenderCaps()
 {
 	RenderCaps.HardwareTL					= 1;
-	// A layer takes two texture units (SetTerrainLayers).
-	RenderCaps.MaxSimultaneousTerrainLayers	= SeparateTerrainLayers ? 1 : Max( NumTextureUnits / 2, 1 );
+	// A layer takes two texture units (SetTerrainLayers). A level that is loaded before the first mode is set asks too.
+	RenderCaps.MaxSimultaneousTerrainLayers	= ParseParam( appCmdLine(), TEXT("SEPARATETERRAIN") ) ? 1 : UseTextureUnits() / 2;
 	RenderCaps.PixelShaderVersion			= 0;
 	return &RenderCaps;
 }

@@ -55,8 +55,7 @@ public:
 								SupportsS3TC,
 								SupportsBackgroundBuilds,	// KHR_parallel_shader_compile
 								GeneralProgramOnly,			// UseGeneralShader, or -GENERALSHADER for one run
-								WaitForPrograms,			// -WAITFORSHADERS: a test of the passes' own programs
-								SeparateTerrainLayers;		// -SEPARATETERRAIN: a test, a pass for every terrain layer
+								WaitForPrograms;			// -WAITFORSHADERS: a test of the passes' own programs
 	INT							NumTextureUnits,
 								MaxTextureSize;
 	FRenderCaps					RenderCaps;
@@ -74,12 +73,12 @@ public:
 								BoundSampler[GL4_MAX_STAGES*2],
 								BoundBuffer[2];				// vertices, indices
 	INT							ActiveUnit;
+	DWORD						EnabledAttributes;
 	GLenum						BlendSrc,
 								BlendDest,
 								DepthFunc,
 								CullFace;					// 0: none
 	UBOOL						DepthWrites;
-	DWORD						EnabledAttributes;
 
 	UOpenGL4RenderDevice();
 	void StaticConstructor();
@@ -118,19 +117,21 @@ public:
 	void UseProgram(GLuint Program);
 	void EnableAttributes(DWORD Attributes);
 	void DeleteTexture(GLuint Texture);
+	void DeleteFramebuffer(GLuint Framebuffer);
 	void BindBuffer(GLenum Target,GLuint Buffer);
 	void DeleteBuffer(GLuint Buffer);
 	void SetBlendFunc(GLenum Src,GLenum Dest);
 	void SetDepthFunc(GLenum Func);
 	void SetDepthMask(UBOOL Writes);
 	void SetCullFace(GLenum Face);
-	void DeleteFramebuffer(GLuint Framebuffer);
 
 private:
 	TArray<BYTE>				ScratchBuffer,
 								SwizzleBuffer;
 
 	UBOOL InitContext();
+	// The texture units a pass may take: the option's, which every supported context has.
+	INT UseTextureUnits() const { return Clamp( MaxTextureUnits < 1 ? 8 : MaxTextureUnits, 2, GL4_MAX_STAGES ); }
 	void UnSetRes();
 	UBOOL FindExt(const char* Name);
 	void GLError(const TCHAR* Tag);

@@ -337,14 +337,30 @@ UBOOL UTerrainSector::PassShouldRenderTriangle( INT Pass, INT X, INT Y, INT Tri,
 }
 
 //
-// UTerrainSector::GenerateMergedPasses - the passes for a device that blends up to MaxLayers bitmap layers in one: each
-// triangle is in one pass, with the layers it shows, but for a layer that is a shader, which has a pass of its own.
+// The triangles of a terrain whose passes are made for a device that blends several layers in one.
 //
-void UTerrainSector::GenerateMergedPasses( const TArray<INT>& SectorLayers, INT MaxLayers )
+struct FTerrainMergeTriangle
 {
-	guard(UTerrainSector::GenerateMergedPasses);
+	UTerrainSector*	Sector;
+	_WORD			Indices[3];
+	DWORD			Shown;		// the layers it shows, a bit each
+};
+static TArray<FTerrainMergeTriangle> GTerrainMergeTriangles;
 
-	TArray<INT> Shown, PassLayers;
+struct FTerrainLayerSet
+{
+	DWORD	Layers;
+	INT		Triangles;
+};
+
+//
+// UTerrainSector::CollectMergeTriangles - adds the sector's triangles, with the layers that a pass for each layer
+// would draw them with.
+//
+void UTerrainSector::CollectMergeTriangles( const TArray<INT>& SectorLayers )
+{
+	guard(UTerrainSector::CollectMergeTriangles);
+
 	for( INT y=0; y<QuadsY && SectorLayers.Num(); y++ )
 	{
 		for( INT x=0; x<QuadsX; x++ )
@@ -360,52 +376,110 @@ void UTerrainSector::GenerateMergedPasses( const TArray<INT>& SectorLayers, INT 
 
 			for( INT Tri=0; Tri<2; Tri++ )
 			{
-				// From the topmost layer that covers the triangle, the ones above it that are not transparent there.
+				// The topmost layer that covers the triangle hides the ones below. The alpha is filtered over the quad:
+				// where the other triangle is not covered, the lowest layer shines through.
 				INT First = SectorLayers.Num()-1;
 				while( First>0 && (Info->Layers[SectorLayers(First)].Texture->IsTransparent() || !IsTriangleAll( SectorLayers(First), x, y, Tri, Turned, 255 )) )
 					First--;
-				Shown.Empty();
-				// The alpha is filtered over the quad: where the other triangle is not covered, the lowest layer shines through.
+
+				FTerrainMergeTriangle& Triangle = GTerrainMergeTriangles( GTerrainMergeTriangles.Add() );
+				Triangle.Sector	= this;
+				for( INT v=0; v<3; v++ )
+					Triangle.Indices[v] = Triangles[Turned][Tri][v];
+				Triangle.Shown	= (DWORD)1 << SectorLayers(First);
 				if( First>0 && !IsTriangleAll( SectorLayers(First), x, y, 1-Tri, Turned, 255 ) )
-					Shown.AddItem( SectorLayers(0) );
-				Shown.AddItem( SectorLayers(First) );
+					Triangle.Shown |= (DWORD)1 << SectorLayers(0);
 				for( INT i=First+1; i<SectorLayers.Num(); i++ )
 					if( !IsTriangleAll( SectorLayers(i), x, y, Tri, Turned, 0 ) )
-						Shown.AddItem( SectorLayers(i) );
-
-				for( INT i=0, Order=0; i<Shown.Num(); Order++ )
-				{
-					PassLayers.Empty();
-					PassLayers.AddItem( Shown(i++) );
-					if( Cast<UBitmapMaterial>(Info->Layers[PassLayers(0)].Texture) )
-						while( i<Shown.Num() && PassLayers.Num()<MaxLayers && Cast<UBitmapMaterial>(Info->Layers[Shown(i)].Texture) )
-							PassLayers.AddItem( Shown(i++) );
-
-					const INT Combination = Info->GetRenderCombinationNum( PassLayers, RM_AlphaMap );
-					INT p = 0;
-					while( p<RenderPasses.Num() && (RenderPasses(p).RenderCombinationNum != Combination || RenderPasses(p).SortOrder != Order) )
-						p++;
-					if( p == RenderPasses.Num() )
-					{
-						FTerrainSectorRenderPass* Pass = new(RenderPasses) FTerrainSectorRenderPass;
-						Pass->RenderCombinationNum	= Combination;
-						Pass->SortOrder				= Order;
-						Pass->MinIndex				= MAXINT;
-					}
-					FTerrainSectorRenderPass& Pass = RenderPasses(p);
-					for( INT v=0; v<3; v++ )
-					{
-						const DWORD Index = Triangles[Turned][Tri][v];
-						Pass.Indices.AddItem( Index );
-						Pass.MinIndex = Min( Pass.MinIndex, Index );
-						Pass.MaxIndex = Max( Pass.MaxIndex, Index );
-					}
-					Pass.NumTriangles++;
-					Pass.NumIndices += 3;
-				}
+						Triangle.Shown |= (DWORD)1 << SectorLayers(i);
 			}
 		}
 	}
+
+	unguard;
+}
+
+//
+// ATerrainInfo::GenerateMergedPasses - makes the sectors' passes from the collected triangles. A set of layers that many
+// triangles show is blended in one pass; every set is a draw call, so the triangles of the others have a pass for each
+// layer, which the sets have in common.
+//
+void ATerrainInfo::GenerateMergedPasses( INT MaxLayers )
+{
+	guard(ATerrainInfo::GenerateMergedPasses);
+
+	// The sets, those of the most triangles first.
+	TArray<FTerrainLayerSet> Sets;
+	for( INT i=0; i<GTerrainMergeTriangles.Num(); i++ )
+	{
+		INT s = 0;
+		while( s<Sets.Num() && Sets(s).Layers != GTerrainMergeTriangles(i).Shown )
+			s++;
+		if( s == Sets.Num() )
+		{
+			Sets.Add();
+			Sets(s).Layers		= GTerrainMergeTriangles(i).Shown;
+			Sets(s).Triangles	= 0;
+		}
+		Sets(s).Triangles++;
+		for( ; s>0 && Sets(s-1).Triangles < Sets(s).Triangles; s-- )
+			Exchange( Sets(s-1), Sets(s) );
+	}
+
+	TArray<INT> PassLayers;
+	for( INT i=0; i<GTerrainMergeTriangles.Num(); i++ )
+	{
+		const FTerrainMergeTriangle& Triangle = GTerrainMergeTriangles(i);
+		INT s = 0;
+		while( Sets(s).Layers != Triangle.Shown )
+			s++;
+
+		// One pass takes bitmaps only.
+		UBOOL Merge = Sets(s).Triangles >= GTerrainMergeTriangles.Num() / 20;
+		INT NumShown = 0;
+		for( INT l=0; l<ARRAY_COUNT(Layers); l++ )
+			if( Triangle.Shown & ((DWORD)1 << l) )
+				if( ++NumShown > MaxLayers || !Cast<UBitmapMaterial>(Layers[l].Texture) )
+					Merge = 0;
+
+		TArray<FTerrainSectorRenderPass>& Passes = Triangle.Sector->RenderPasses;
+		UBOOL IsFirst = 1;
+		PassLayers.Empty();
+		for( INT l=0; l<ARRAY_COUNT(Layers); l++ )
+		{
+			if( !(Triangle.Shown & ((DWORD)1 << l)) )
+				continue;
+			PassLayers.AddItem( l );
+			if( Merge && PassLayers.Num() < NumShown )
+				continue;
+
+			// The first pass is opaque. A layer above it has the same place whatever lies below.
+			const INT Order = IsFirst ? 0 : l, Combination = GetRenderCombinationNum( PassLayers, RM_AlphaMap );
+			INT p = 0;
+			while( p<Passes.Num() && (Passes(p).RenderCombinationNum != Combination || Passes(p).SortOrder != Order) )
+				p++;
+			if( p == Passes.Num() )
+			{
+				FTerrainSectorRenderPass* Pass = new(Passes) FTerrainSectorRenderPass;
+				Pass->RenderCombinationNum	= Combination;
+				Pass->SortOrder				= Order;
+				Pass->MinIndex				= MAXINT;
+			}
+			for( INT v=0; v<3; v++ )
+			{
+				const DWORD Index = Triangle.Indices[v];
+				Passes(p).Indices.AddItem( Index );
+				Passes(p).MinIndex = Min( Passes(p).MinIndex, Index );
+				Passes(p).MaxIndex = Max( Passes(p).MaxIndex, Index );
+			}
+			Passes(p).NumTriangles++;
+			Passes(p).NumIndices += 3;
+
+			PassLayers.Empty();
+			IsFirst = 0;
+		}
+	}
+	GTerrainMergeTriangles.Empty();
 
 	unguard;
 }
@@ -496,13 +570,12 @@ void UTerrainSector::GenerateTriangles()
 	RenderPasses.Empty();
 	TArray<INT> PassLayers;
 
-	// A device that blends several layers in one pass gets every triangle once, with the layers it shows.
+	// UpdateTriangles makes the passes of a device that blends several layers in one, once it has all the triangles.
 	if( GIsOpenGL && MaxSimultaneousLayers > 1 )
 	{
-		GenerateMergedPasses( SectorLayers, MaxSimultaneousLayers );
+		CollectMergeTriangles( SectorLayers );
 		SectorLayers.Empty();
 	}
-	const INT NumMergedPasses = RenderPasses.Num();
 
 	for( INT i=0; i<SectorLayers.Num(); i++ )
 	{
@@ -577,7 +650,7 @@ void UTerrainSector::GenerateTriangles()
 #endif
 
 	// triangulate
-	for( INT pass=NumMergedPasses; pass<RenderPasses.Num(); pass++ )
+	for( INT pass=0; pass<RenderPasses.Num(); pass++ )
 	{
 		// If layer is visible, build index buffer for it.
 		RenderPasses(pass).Indices.Empty();
@@ -2069,6 +2142,8 @@ void ATerrainInfo::UpdateTriangles( INT StartX, INT StartY, INT EndX, INT EndY, 
 			Sectors(i)->StaticLight(1);
 		Sectors(i)->GenerateTriangles();
 	}
+	if( GTerrainMergeTriangles.Num() )
+		GenerateMergedPasses( GetLevel()->Engine->GRenDev->GetRenderCaps()->MaxSimultaneousTerrainLayers );
 
 	unguard;
 }

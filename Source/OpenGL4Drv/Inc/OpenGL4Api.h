@@ -31,6 +31,7 @@ typedef float			GLfloat;
 typedef char			GLchar;
 typedef ptrdiff_t		GLintptr;
 typedef ptrdiff_t		GLsizeiptr;
+typedef struct FGL4Sync*	GLsync;
 
 /*-----------------------------------------------------------------------------
 	Constants.
@@ -99,6 +100,10 @@ typedef ptrdiff_t		GLsizeiptr;
 #define GL_COMPRESSED_RGBA_S3TC_DXT3_EXT	0x83F2
 #define GL_COMPRESSED_RGBA_S3TC_DXT5_EXT	0x83F3
 #define GL_TEXTURE_ASTC_DECODE_PRECISION_EXT	0x8F69
+
+#define GL_SYNC_STATUS						0x9114
+#define GL_SYNC_GPU_COMMANDS_COMPLETE		0x9117
+#define GL_SIGNALED							0x9119
 
 #define GL_VENDOR							0x1F00
 #define GL_RENDERER							0x1F01
@@ -203,6 +208,7 @@ typedef ptrdiff_t		GLsizeiptr;
 	GL4_PROC(void,		DeleteRenderbuffers,		(GLsizei,const GLuint*)) \
 	GL4_PROC(void,		DeleteSamplers,				(GLsizei,const GLuint*)) \
 	GL4_PROC(void,		DeleteShader,				(GLuint)) \
+	GL4_PROC(void,		DeleteSync,					(GLsync)) \
 	GL4_PROC(void,		DeleteTextures,				(GLsizei,const GLuint*)) \
 	GL4_PROC(void,		DeleteVertexArrays,			(GLsizei,const GLuint*)) \
 	GL4_PROC(void,		DepthFunc,					(GLenum)) \
@@ -213,6 +219,8 @@ typedef ptrdiff_t		GLsizeiptr;
 	GL4_PROC(void,		DrawElements,				(GLenum,GLsizei,GLenum,const void*)) \
 	GL4_PROC(void,		Enable,						(GLenum)) \
 	GL4_PROC(void,		EnableVertexAttribArray,	(GLuint)) \
+	GL4_PROC(GLsync,	FenceSync,					(GLenum,GLbitfield)) \
+	GL4_PROC(void,		Finish,						(void)) \
 	GL4_PROC(void,		FramebufferRenderbuffer,	(GLenum,GLenum,GLenum,GLuint)) \
 	GL4_PROC(void,		FramebufferTexture2D,		(GLenum,GLenum,GLenum,GLuint,GLint)) \
 	GL4_PROC(void,		GenBuffers,					(GLsizei,GLuint*)) \
@@ -231,6 +239,7 @@ typedef ptrdiff_t		GLsizeiptr;
 	GL4_PROC(void,		GetShaderiv,				(GLuint,GLenum,GLint*)) \
 	GL4_PROC(const GLubyte*, GetString,				(GLenum)) \
 	GL4_PROC(const GLubyte*, GetStringi,			(GLenum,GLuint)) \
+	GL4_PROC(void,		GetSynciv,					(GLsync,GLenum,GLsizei,GLsizei*,GLint*)) \
 	GL4_PROC(GLint,		GetUniformLocation,			(GLuint,const GLchar*)) \
 	GL4_PROC(void,		LinkProgram,				(GLuint)) \
 	GL4_PROC(void,		PixelStorei,				(GLenum,GLint)) \

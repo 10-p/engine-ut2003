@@ -173,6 +173,7 @@ struct FGL4Program
 	FGL4Program*		HashNext;
 	GLuint				Program,		// 0: its sources did not compile or link
 						Shaders[2];		// while it is built
+	GLsync				Fence;			// behind its link, without KHR_parallel_shader_compile
 	UBOOL				Ready;			// linked, its uniforms located
 	DOUBLE				StartTime;
 	INT					PollFrame;		// the frame that last asked whether it is ready
@@ -225,12 +226,13 @@ public:
 					FinishFrame,	// the last frame that took a finished program
 					NumPending;
 	DOUBLE			FinishTime,		// what taking them has cost that frame, in seconds
-					LastBuild;		// without background builds: when the last one was made in play
+					LastBuild;		// without KHR_parallel_shader_compile: when the last one was started in play
 
 	FGL4ProgramCache();
 	~FGL4ProgramCache();
 
-	// Init: builds the general program, in the background when the driver can. If it fails, a pass waits for its own.
+	// Init: builds the general program, in the background with KHR_parallel_shader_compile. If it fails, a pass waits
+	// for its own.
 	void Init( UOpenGL4RenderDevice* RenDev );
 
 	// Find: the program that draws a key now, its own or the general one; NULL for a key without GLSL.

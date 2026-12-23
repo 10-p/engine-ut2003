@@ -259,8 +259,8 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 #endif
 
 	// The driver builds programs on threads of its own and says when one is ready.
-	SupportsBackgroundBuilds = FindExt( "GL_KHR_parallel_shader_compile" ) || FindExt( "GL_ARB_parallel_shader_compile" );
-	if( SupportsBackgroundBuilds && GL4.MaxShaderCompilerThreads )
+	SupportsParallelBuilds = FindExt( "GL_KHR_parallel_shader_compile" ) || FindExt( "GL_ARB_parallel_shader_compile" );
+	if( SupportsParallelBuilds && GL4.MaxShaderCompilerThreads )
 		GL4.MaxShaderCompilerThreads( 0xffffffff );
 
 	debugf( TEXT("OpenGL4: %s, %i texture units, S3TC %s, anisotropy %i, %i samples, lightmap filter %s, background shader builds %s"),
@@ -268,7 +268,7 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 			: TranscodeFormat == GL4_ASTC_4x4	? TEXT("no (textures are transcoded to ASTC 4x4)")
 			: TranscodeFormat					? TEXT("no (textures are transcoded to ETC2)") : TEXT("no (textures are decompressed)"),
 		appRound(Anisotropy), Samples, UseBicubicLightmaps ? TEXT("bicubic") : TEXT("bilinear"),
-		SupportsBackgroundBuilds ? TEXT("yes") : TEXT("no") );
+		SupportsParallelBuilds ? TEXT("in parallel") : TEXT("one at a time") );
 
 #ifndef __EMSCRIPTEN__
 	SDL_GL_SetSwapInterval( !GIsBenchmarking && UseVSync ? 1 : 0 );

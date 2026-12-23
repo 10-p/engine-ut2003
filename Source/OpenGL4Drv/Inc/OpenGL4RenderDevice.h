@@ -57,7 +57,7 @@ public:
 								IsES,				// OpenGL ES or WebGL: GLSL ES, no BGRA uploads
 								SupportsDXT,				// DXT textures stay compressed, as they are or in TranscodeFormat
 								SupportsASTCPrecision,		// EXT_texture_compression_astc_decode_mode
-								SupportsBackgroundBuilds;	// KHR_parallel_shader_compile
+								SupportsParallelBuilds;		// KHR_parallel_shader_compile
 	GLenum						TranscodeFormat;			// what DXT textures are transcoded to without S3TC (GL4Transcode.h), or 0
 	INT							NumTextureUnits,
 								MaxTextureSize;

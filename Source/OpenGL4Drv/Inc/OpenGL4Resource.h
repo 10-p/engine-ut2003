@@ -353,6 +353,9 @@ struct FGL4MaterialStateStage
 	// The stage reads the lightmap (HandleLightmap_SP, HandleLighting_MP).
 	UBOOL				IsLightmap;
 
+	// The stage is the first of a layer (SetTerrainLayers).
+	UBOOL				NewLayer;
+
 	FGL4MaterialStateStage();
 };
 

@@ -498,7 +498,7 @@ UBOOL FGL4RenderInterface::SetProgram( FGL4MaterialState* State )
 		FGL4StageKey&					StageKey= Key.Stages[s];
 		FMatrix&						Matrix	= Values.TexMatrix[s];
 
-		if( State->PixelShader == GL4PS_None )
+		if( State->PixelShader == GL4PS_None || State->PixelShader == GL4PS_Layers )
 		{
 			StageKey.ColorOp	= Stage.ColorOp;
 			StageKey.AlphaOp	= Stage.AlphaOp;
@@ -523,6 +523,7 @@ UBOOL FGL4RenderInterface::SetProgram( FGL4MaterialState* State )
 		StageKey.Target		= Stage.Texture && Stage.Texture->IsCubemap ? GL4T_Cube : GL4T_2D;
 		StageKey.Bicubic	= Stage.IsLightmap && RenDev->UseBicubicLightmaps && Stage.Texture && StageKey.Target == GL4T_2D;
 		StageKey.Projected	= Stage.TexGenProjected ? (Stage.TexCoordCount == TCN_4DCoords ? 4 : 3) : 0;
+		StageKey.NewLayer	= State->PixelShader == GL4PS_Layers && Stage.NewLayer;
 		Values.LodBias[s]	= Stage.TextureMipLODBias;
 
 		switch( Stage.TexGenMode )

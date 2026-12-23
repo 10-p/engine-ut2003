@@ -193,6 +193,13 @@ static const ANSICHAR GL4BicubicSource[] =
 	"	     + G1.y * (G0.x * textureLod(Map, vec2(P0.x, P1.y), 0.0) + G1.x * textureLod(Map, P1, 0.0));\n"
 	"}\n";
 
+// A layer over the layers before it, whose color is premultiplied.
+static const ANSICHAR GL4OverSource[] =
+	"vec4 Over(vec4 Layer, vec4 Below)\n"
+	"{\n"
+	"	return vec4(mix(Below.rgb, Layer.rgb, Layer.a), Layer.a + Below.a * (1.0 - Layer.a));\n"
+	"}\n";
+
 UBOOL GL4BuildSources( const FGL4ProgramKey& Key, UBOOL IsES, FGL4Source& Vertex, FGL4Source& Fragment )
 {
 	const INT	NumStages	= Key.NumStages;
@@ -315,6 +322,8 @@ UBOOL GL4BuildSources( const FGL4ProgramKey& Key, UBOOL IsES, FGL4Source& Vertex
 	}
 	if( Bicubic )
 		Fragment.Add( GL4BicubicSource );
+	if( Key.PixelShader == GL4PS_Layers )
+		Fragment.Add( GL4OverSource );
 
 	Fragment.Add( "void main()\n{\n" );
 	if( Reflection )
@@ -349,8 +358,11 @@ UBOOL GL4BuildSources( const FGL4ProgramKey& Key, UBOOL IsES, FGL4Source& Vertex
 		}
 	}
 
+	const UBOOL Layers = Key.PixelShader == GL4PS_Layers;
 	Fragment.Add( "\tvec4 Prev = Primary;\n" );
-	if( Key.PixelShader != GL4PS_None )
+	if( Layers )
+		Fragment.Add( "\tvec4 Merged = vec4(0.0);\n" );
+	if( Key.PixelShader != GL4PS_None && !Layers )
 	{
 		const INT NumLayers = Key.PixelShader == GL4PS_Terrain4Layer ? 4 : 3;
 		if( NumStages < NumLayers + 1 )
@@ -363,6 +375,8 @@ UBOOL GL4BuildSources( const FGL4ProgramKey& Key, UBOOL IsES, FGL4Source& Vertex
 	else for( INT s=0; s<NumStages; s++ )
 	{
 		const FGL4StageKey& Stage = Key.Stages[s];
+		if( Layers && Stage.NewLayer && s )
+			Fragment.Add( "\tMerged = Over(Prev, Merged);\n\tPrev = Primary;\n" );
 		if( !GL4Combiner( Fragment, Stage, 1, s, NumStages ) )
 			return 0;
 		if( Stage.ColorOp == GL_DOT3_RGBA )
@@ -374,10 +388,12 @@ UBOOL GL4BuildSources( const FGL4ProgramKey& Key, UBOOL IsES, FGL4Source& Vertex
 			Fragment.Addf( "\tPrev = vec4(C%i, A%i);\n", s, s );
 		}
 	}
+	if( Layers )
+		Fragment.Add( "\tPrev = Over(Prev, Merged);\n" );
 	if( Key.AlphaTest )
 		Fragment.Add( "\tif( !(Prev.a > AlphaRef) )\n\t\tdiscard;\n" );
 	if( Key.Fog )
-		Fragment.Add( "\tPrev.rgb = mix(FogColor.rgb, Prev.rgb, clamp((FogRange.x - abs(FogZ)) * FogRange.y, 0.0, 1.0));\n" );
+		Fragment.Addf( "\tPrev.rgb = mix(FogColor.rgb%s, Prev.rgb, clamp((FogRange.x - abs(FogZ)) * FogRange.y, 0.0, 1.0));\n", Layers ? " * Prev.a" : "" );
 	Fragment.Add( "\tOutColor = Prev;\n}\n" );
 	return 1;
 }
@@ -428,8 +444,8 @@ void GL4BuildGeneralSources( UBOOL IsES, FGL4Source& Vertex, FGL4Source& Fragmen
 {
 	// StageOps[2*s]: the color combiner, StageOps[2*s+1]: the alpha one: op, source*4+operand of Arg1, Arg2, Arg0
 	// packed in bytes, scale, unused. StageCoords[s]: source + 8*stream, 1: has a matrix | 2: (u,v,1,0),
-	// divisor (0, 3, 4), 1: cube | 2: bicubic. PassFlags: stages, pixel shader, 1: lit | 2: fog | 4: scaled
-	// points | 8: point sprites, alpha test.
+	// divisor (0, 3, 4), 1: cube | 2: bicubic | 4: a new layer. PassFlags: stages, pixel shader, 1: lit | 2: fog |
+	// 4: scaled points | 8: point sprites, alpha test.
 	Vertex.Add( IsES ? "#version 300 es\nprecision highp float;\nprecision highp int;\n" : "#version 410 core\n" );
 	Vertex.Addf( "layout(location = %i) in vec3 InPosition;\nlayout(location = %i) in vec3 InNormal;\nlayout(location = %i) in vec4 InColor;\n",
 		GL4ATTR_Position, GL4ATTR_Normal, GL4ATTR_Color );
@@ -474,6 +490,7 @@ void GL4BuildGeneralSources( UBOOL IsES, FGL4Source& Vertex, FGL4Source& Fragmen
 	for( INT s=0; s<GL4_MAX_STAGES; s++ )
 		Fragment.Addf( "uniform sampler2D Tex%i;\nuniform samplerCube Cube%i;\nin vec4 Coord%i;\n", s, s, s );
 	Fragment.Add( GL4BicubicSource );
+	Fragment.Add( GL4OverSource );
 	Fragment.Add(
 		"vec4 V[13];\n"
 		"vec4 Fetch(sampler2D Map, samplerCube Cube, vec4 C, ivec4 Coords, mat4 Matrix, vec3 Reflected, float Bias)\n"
@@ -522,7 +539,8 @@ void GL4BuildGeneralSources( UBOOL IsES, FGL4Source& Vertex, FGL4Source& Fragmen
 		Fragment.Addf( "\tV[%i] = vec4(0.0);\n\tif( PassFlags.x > %i )\n\t\tV[%i] = Fetch(Tex%i, Cube%i, Coord%i, StageCoords[%i], TexMatrix[%i], Reflected, LodBias[%i]);\n",
 			s, s, s, s, s, s, s, s, s );
 	Fragment.Add(
-		"	if( PassFlags.y != 0 )\n"
+		"	vec4 Merged = vec4(0.0);\n"
+		"	if( PassFlags.y == 1 || PassFlags.y == 2 )\n"
 		"	{\n"
 		"		vec4 Layers = V[1] * V[0].r + V[2] * V[0].g + V[3] * V[0].b;\n"
 		"		if( PassFlags.y == 2 )\n"
@@ -531,15 +549,20 @@ void GL4BuildGeneralSources( UBOOL IsES, FGL4Source& Vertex, FGL4Source& Fragmen
 		"	}\n"
 		"	else for( int s=0; s<PassFlags.x; s++ )\n"
 		"	{\n"
+		"		if( s > 0 && (StageCoords[s].w & 4) != 0 )\n"
+		"		{\n"
+		"			Merged = Over(V[10], Merged);\n"
+		"			V[10] = Primary;\n"
+		"		}\n"
 		"		vec4 Color = Combine(StageOps[2*s]);\n"
 		"		float Alpha = StageOps[2*s].x == 6 ? Color.r : Combine(StageOps[2*s+1]).a;\n"
 		"		V[10] = vec4(Color.rgb, Alpha);\n"
 		"	}\n"
-		"	vec4 Prev = V[10];\n"
+		"	vec4 Prev = PassFlags.y == 3 ? Over(V[10], Merged) : V[10];\n"
 		"	if( PassFlags.w != 0 && !(Prev.a > AlphaRef) )\n"
 		"		discard;\n"
 		"	if( (PassFlags.z & 2) != 0 )\n"
-		"		Prev.rgb = mix(FogColor.rgb, Prev.rgb, clamp((FogRange.x - abs(FogZ)) * FogRange.y, 0.0, 1.0));\n"
+		"		Prev.rgb = mix(FogColor.rgb * (PassFlags.y == 3 ? Prev.a : 1.0), Prev.rgb, clamp((FogRange.x - abs(FogZ)) * FogRange.y, 0.0, 1.0));\n"
 		"	OutColor = Prev;\n"
 		"}\n" );
 }
@@ -602,7 +625,7 @@ void FGL4Program::SetKey( const FGL4ProgramKey& NewKey )
 					 : Stage.CoordSource == GL4CS_Position ? 9 : Stage.CoordSource == GL4CS_Normal ? 10 : Stage.CoordSource == GL4CS_Reflection ? 11 : 8;
 		Coords[s][1] = (Stage.HasMatrix ? 1 : 0) | (Stage.HasMatrix && Stage.CoordSource == GL4CS_Stream && Stage.CoordSize <= 2 ? 2 : 0);
 		Coords[s][2] = Stage.Projected;
-		Coords[s][3] = (Stage.Target == GL4T_Cube ? 1 : 0) | (Stage.Bicubic ? 2 : 0);
+		Coords[s][3] = (Stage.Target == GL4T_Cube ? 1 : 0) | (Stage.Bicubic ? 2 : 0) | (Stage.NewLayer ? 4 : 0);
 	}
 	const GLint Flags[4] = { Key.NumStages, Key.PixelShader, (Key.Lighting ? 1 : 0) | (Key.Fog ? 2 : 0) | (Key.Points & GL4PT_Scaled ? 4 : 0) | (Key.Points & GL4PT_Sprites ? 8 : 0), Key.AlphaTest };
 	GL4.Uniform4iv( StageOpsLoc, GL4_MAX_STAGES*2, Ops[0] );

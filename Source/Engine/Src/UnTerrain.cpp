@@ -336,6 +336,80 @@ UBOOL UTerrainSector::PassShouldRenderTriangle( INT Pass, INT X, INT Y, INT Tri,
     unguard;
 }
 
+//
+// UTerrainSector::GenerateMergedPasses - the passes for a device that blends up to MaxLayers bitmap layers in one: each
+// triangle is in one pass, with the layers it shows, but for a layer that is a shader, which has a pass of its own.
+//
+void UTerrainSector::GenerateMergedPasses( const TArray<INT>& SectorLayers, INT MaxLayers )
+{
+	guard(UTerrainSector::GenerateMergedPasses);
+
+	TArray<INT> Shown, PassLayers;
+	for( INT y=0; y<QuadsY && SectorLayers.Num(); y++ )
+	{
+		for( INT x=0; x<QuadsX; x++ )
+		{
+			if( !Info->GetQuadVisibilityBitmap( x+OffsetX, y+OffsetY ) )
+				continue;
+			const UBOOL	Turned	= Info->GetEdgeTurnBitmap( x+OffsetX, y+OffsetY ) ? 1 : 0;
+			const INT	V1		= GetLocalVertex( x, y ) + VertexStreamOffset,
+						V2		= V1+1,
+						V3		= GetLocalVertex( x+1, y+1 ) + VertexStreamOffset,
+						V4		= V3-1;
+			const INT	Triangles[2][2][3] = { { { V1, V4, V3 }, { V1, V3, V2 } }, { { V1, V4, V2 }, { V4, V3, V2 } } };
+
+			for( INT Tri=0; Tri<2; Tri++ )
+			{
+				// From the topmost layer that covers the triangle, the ones above it that are not transparent there.
+				INT First = SectorLayers.Num()-1;
+				while( First>0 && (Info->Layers[SectorLayers(First)].Texture->IsTransparent() || !IsTriangleAll( SectorLayers(First), x, y, Tri, Turned, 255 )) )
+					First--;
+				Shown.Empty();
+				// The alpha is filtered over the quad: where the other triangle is not covered, the lowest layer shines through.
+				if( First>0 && !IsTriangleAll( SectorLayers(First), x, y, 1-Tri, Turned, 255 ) )
+					Shown.AddItem( SectorLayers(0) );
+				Shown.AddItem( SectorLayers(First) );
+				for( INT i=First+1; i<SectorLayers.Num(); i++ )
+					if( !IsTriangleAll( SectorLayers(i), x, y, Tri, Turned, 0 ) )
+						Shown.AddItem( SectorLayers(i) );
+
+				for( INT i=0, Order=0; i<Shown.Num(); Order++ )
+				{
+					PassLayers.Empty();
+					PassLayers.AddItem( Shown(i++) );
+					if( Cast<UBitmapMaterial>(Info->Layers[PassLayers(0)].Texture) )
+						while( i<Shown.Num() && PassLayers.Num()<MaxLayers && Cast<UBitmapMaterial>(Info->Layers[Shown(i)].Texture) )
+							PassLayers.AddItem( Shown(i++) );
+
+					const INT Combination = Info->GetRenderCombinationNum( PassLayers, RM_AlphaMap );
+					INT p = 0;
+					while( p<RenderPasses.Num() && (RenderPasses(p).RenderCombinationNum != Combination || RenderPasses(p).SortOrder != Order) )
+						p++;
+					if( p == RenderPasses.Num() )
+					{
+						FTerrainSectorRenderPass* Pass = new(RenderPasses) FTerrainSectorRenderPass;
+						Pass->RenderCombinationNum	= Combination;
+						Pass->SortOrder				= Order;
+						Pass->MinIndex				= MAXINT;
+					}
+					FTerrainSectorRenderPass& Pass = RenderPasses(p);
+					for( INT v=0; v<3; v++ )
+					{
+						const DWORD Index = Triangles[Turned][Tri][v];
+						Pass.Indices.AddItem( Index );
+						Pass.MinIndex = Min( Pass.MinIndex, Index );
+						Pass.MaxIndex = Max( Pass.MaxIndex, Index );
+					}
+					Pass.NumTriangles++;
+					Pass.NumIndices += 3;
+				}
+			}
+		}
+	}
+
+	unguard;
+}
+
 void UTerrainSector::GenerateTriangles()
 {
 	guard(UTerrainSector::GenerateTriangles);
@@ -421,6 +495,15 @@ void UTerrainSector::GenerateTriangles()
 
 	RenderPasses.Empty();
 	TArray<INT> PassLayers;
+
+	// A device that blends several layers in one pass gets every triangle once, with the layers it shows.
+	if( GIsOpenGL && MaxSimultaneousLayers > 1 )
+	{
+		GenerateMergedPasses( SectorLayers, MaxSimultaneousLayers );
+		SectorLayers.Empty();
+	}
+	const INT NumMergedPasses = RenderPasses.Num();
+
 	for( INT i=0; i<SectorLayers.Num(); i++ )
 	{
 		// non-texture or alphatexture: render with alphamap
@@ -494,7 +577,7 @@ void UTerrainSector::GenerateTriangles()
 #endif
 
 	// triangulate
-	for( INT pass=0; pass<RenderPasses.Num(); pass++ )
+	for( INT pass=NumMergedPasses; pass<RenderPasses.Num(); pass++ )
 	{
 		// If layer is visible, build index buffer for it.
 		RenderPasses(pass).Indices.Empty();
@@ -3303,7 +3386,7 @@ void ATerrainInfo::Render(FLevelSceneNode* SceneNode,FRenderInterface* RI,FVisib
             }
             // --- sjs
 			for( INT p=0;p<Sector->RenderPasses.Num();p++ )
-				RenderThings[RenderThingsCount++].Set(	(p==0 || Sector->RenderPasses(p).GetRenderCombination(this)->RenderMethod==RM_AlphaMap) ? p : 1, 
+				RenderThings[RenderThingsCount++].Set(	Sector->RenderPasses(p).SortOrder>=0 ? Sector->RenderPasses(p).SortOrder : (p==0 || Sector->RenderPasses(p).GetRenderCombination(this)->RenderMethod==RM_AlphaMap) ? p : 1, 
 				&Sector->RenderPasses(p), 
 				&VertexStreams(Sector->VertexStreamNum), 
 				Sector->RenderPasses(p).GetRenderCombination(this)->Layers.Num(), 

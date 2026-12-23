@@ -361,13 +361,8 @@ static FRenderInterface* Begin()
 	return RI;
 }
 
-static void End( FRenderInterface* RI, const TCHAR* Name )
+static void Write( const TArray<FColor>& Pixels, const TCHAR* Name )
 {
-	TArray<FColor> Pixels;
-	Pixels.Add( SIZE_X*SIZE_Y );
-	GDevice->ReadPixels( GViewport, &Pixels(0) );
-	GDevice->Unlock( RI );
-	GDevice->Present( GViewport );
 	FILE* File = fopen( appToAnsi( *FString::Printf( TEXT("%s/%s.ppm"), *GOutput, Name ) ), "wb" );
 	if( !File )
 		appErrorf( TEXT("cannot write %s"), Name );
@@ -381,11 +376,101 @@ static void End( FRenderInterface* RI, const TCHAR* Name )
 	printf( "%s\n", appToAnsi(Name) );
 }
 
+static void End( FRenderInterface* RI, const TCHAR* Name )
+{
+	TArray<FColor> Pixels;
+	Pixels.Add( SIZE_X*SIZE_Y );
+	GDevice->ReadPixels( GViewport, &Pixels(0) );
+	GDevice->Unlock( RI );
+	GDevice->Present( GViewport );
+	Write( Pixels, Name );
+}
+
 static void Scene( const TCHAR* Name, UMaterial* Material, const FSceneOptions& O=FSceneOptions() )
 {
 	FRenderInterface* RI = Begin();
 	DrawSphere( RI, Material, O );
 	End( RI, Name );
+}
+
+// The layers of a terrain sector: OpenGL4Drv blends them in one pass, and that has to give what a pass for each gives,
+// which is what OpenGLDrv draws. Over: they go over a sphere that is there, as the layers after a shader's do.
+static void TerrainScene( const TCHAR* Name, UBitmapMaterial** Layers, UBitmapMaterial** Alphas, INT NumLayers, UMaterial* Over, const FSceneOptions& O )
+{
+	const UBOOL CanMerge = GDevice->GetRenderCaps()->MaxSimultaneousTerrainLayers >= NumLayers;
+	TArray<FColor> Pixels[2];
+	for( INT Merge=0; Merge<=(CanMerge ? 1 : 0); Merge++ )
+	{
+		FRenderInterface* RI = Begin();
+		if( Over )
+			DrawSphere( RI, Over, O );
+		const INT Count = Merge ? NumLayers : 1;
+		for( INT First=0; First<NumLayers; First+=Count )
+		{
+			UTerrainMaterial* Material = Make<UTerrainMaterial>();
+			Material->RenderMethod	= RM_AlphaMap;
+			Material->FirstPass		= !Over && First == 0;
+			Material->Layers.AddZeroed( Count );
+			for( INT i=0; i<Count; i++ )
+			{
+				Material->Layers(i).Texture			= Layers[First+i];
+				Material->Layers(i).AlphaWeight		= Alphas[First+i];
+				Material->Layers(i).TextureMatrix	= Scale( 0.01f + 0.004f*(First+i) ) * Translate( 0.1f*(First+i), 0.3f, 0.f );
+			}
+			DrawSphere( RI, Material, O );
+		}
+		Pixels[Merge].Add( SIZE_X*SIZE_Y );
+		GDevice->ReadPixels( GViewport, &Pixels[Merge](0) );
+		GDevice->Unlock( RI );
+		GDevice->Present( GViewport );
+	}
+	if( CanMerge )
+	{
+		INT Worst = 0;
+		for( INT i=0; i<SIZE_X*SIZE_Y; i++ )
+			for( INT c=0; c<3; c++ )
+				Worst = Max( Worst, Abs( ((BYTE*)&Pixels[0](i))[c] - ((BYTE*)&Pixels[1](i))[c] ) );
+		printf( "%s: one pass is %i levels from a pass for each layer\n", appToAnsi(Name), Worst );
+		// Each of the separate passes rounds to a byte.
+		if( Worst > NumLayers )
+			appErrorf( TEXT("%s: one pass is %i levels off"), Name, Worst );
+	}
+	Write( Pixels[CanMerge ? 1 : 0], Name );
+}
+
+// A texture whose alpha counts, as a fence's.
+static UTexture* AlphaTexture()
+{
+	UTexture* Texture = Make<UTexture>();
+	Texture->Format			= TEXF_RGBA8;
+	Texture->Init( 64, 64 );
+	Texture->bAlphaTexture	= 1;
+	for( INT i=0; i<64*64; i++ )
+		((FColor*)&Texture->Mips(0).DataArray(0))[i] = FColor( 40, 220, 120, ((i ^ (i/64)) & 16) ? 255 : 60 );
+	return Texture;
+}
+
+static void TerrainScenes( UBitmapMaterial* A, UBitmapMaterial* B, const FSceneOptions& Plain )
+{
+	UBitmapMaterial*	Red		= Bitmap( new FTestTexture( 64, FColor(200,60,40), FColor(120,30,20) ) );
+	UBitmapMaterial*	Alpha1	= Bitmap( new FTestTexture( 32, FColor(255,255,255), FColor(0,0,0) ) );
+	UBitmapMaterial*	Alpha2	= Bitmap( new FTestTexture( 16, FColor(90,90,90), FColor(10,10,10) ) );
+	UBitmapMaterial*	Layers[4] = { A, B, Red, A };
+	UBitmapMaterial*	Alphas[4] = { Alpha1, Alpha1, Alpha2, Alpha1 };
+	FSceneOptions O = Plain;
+	TerrainScene( TEXT("terrain_2"), Layers, Alphas, 2, NULL, O );
+	TerrainScene( TEXT("terrain_4"), Layers, Alphas, 4, NULL, O );
+	TerrainScene( TEXT("terrain_4_over"), Layers, Alphas, 4, Red, O );
+	O.Fog = 1;
+	TerrainScene( TEXT("terrain_3_fog"), Layers, Alphas, 3, NULL, O );
+	TerrainScene( TEXT("terrain_3_over_fog"), Layers, Alphas, 3, Red, O );
+	O.Dynamic = 1;
+	TerrainScene( TEXT("terrain_4_lit_fog"), Layers, Alphas, 4, NULL, O );
+	O = Plain; O.Static = 0;
+	TerrainScene( TEXT("terrain_3_unlit"), Layers, Alphas, 3, NULL, O );
+	Layers[1] = AlphaTexture();
+	TerrainScene( TEXT("terrain_3_alpha_texture"), Layers, Alphas, 3, NULL, Plain );
+	TerrainScene( TEXT("terrain_4_over_alpha_texture"), Layers, Alphas, 4, Red, Plain );
 }
 
 struct FQuadVertex { FVector P; FColor C; FLOAT U, V; };
@@ -576,6 +661,8 @@ static void DrawScenes()
 		DrawSphere( RI, Projector, O );
 		End( RI, *FString::Printf( TEXT("projector_%i"), i ) );
 	}
+
+	TerrainScenes( CastChecked<UBitmapMaterial>( Checker ), CastChecked<UBitmapMaterial>( Checker2 ), Plain );
 
 	// A render target, drawn into and then drawn with.
 	{

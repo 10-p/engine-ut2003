@@ -53,7 +53,8 @@ enum EGL4PixelShader
 {
 	GL4PS_None			= 0,
 	GL4PS_Terrain3Layer	= 1,
-	GL4PS_Terrain4Layer	= 2
+	GL4PS_Terrain4Layer	= 2,
+	GL4PS_Layers		= 3		// a chain of combiners for each layer (FGL4StageKey::NewLayer), each blended over those before
 };
 
 // How a list of points is drawn (FGL4ProgramKey::Points).
@@ -83,7 +84,8 @@ struct FGL4StageKey
 			HasMatrix,
 			Projected,			// 0, or the component (3 or 4) the coordinates are divided by
 			Bicubic,			// the lightmap: cubic B-spline read
-			Pad[3];
+			NewLayer,			// GL4PS_Layers: the first stage of a layer
+			Pad[2];
 };
 
 //

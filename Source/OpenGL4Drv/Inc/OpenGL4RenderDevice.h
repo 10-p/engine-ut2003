@@ -55,7 +55,8 @@ public:
 								SupportsS3TC,
 								SupportsBackgroundBuilds,	// KHR_parallel_shader_compile
 								GeneralProgramOnly,			// UseGeneralShader, or -GENERALSHADER for one run
-								WaitForPrograms;			// -WAITFORSHADERS: a test of the passes' own programs
+								WaitForPrograms,			// -WAITFORSHADERS: a test of the passes' own programs
+								SeparateTerrainLayers;		// -SEPARATETERRAIN: a test, a pass for every terrain layer
 	INT							NumTextureUnits,
 								MaxTextureSize;
 	FRenderCaps					RenderCaps;

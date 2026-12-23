@@ -246,6 +246,7 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 		GL4.MaxShaderCompilerThreads( 0xffffffff );
 	GeneralProgramOnly = UseGeneralShader || ParseParam( appCmdLine(), TEXT("GENERALSHADER") );
 	WaitForPrograms = ParseParam( appCmdLine(), TEXT("WAITFORSHADERS") );
+	SeparateTerrainLayers = ParseParam( appCmdLine(), TEXT("SEPARATETERRAIN") );
 
 	debugf( TEXT("OpenGL4: %s, %i texture units, S3TC %s, anisotropy %i, %i samples, lightmap filter %s, background shader builds %s"),
 		IsES ? TEXT("GLSL ES 3.00") : TEXT("GLSL 4.10"), NumTextureUnits, SupportsS3TC ? TEXT("yes") : TEXT("no (textures are decompressed)"),
@@ -631,8 +632,8 @@ void UOpenGL4RenderDevice::ReadPixels(UViewport* Viewport,FColor* Pixels,UBOOL F
 FRenderCaps* UOpenGL4RenderDevice::GetRenderCaps()
 {
 	RenderCaps.HardwareTL					= 1;
-	// The engine draws a terrain layer a pass on OpenGL whatever this says.
-	RenderCaps.MaxSimultaneousTerrainLayers	= 1;
+	// A layer takes two texture units (SetTerrainLayers).
+	RenderCaps.MaxSimultaneousTerrainLayers	= SeparateTerrainLayers ? 1 : Max( NumTextureUnits / 2, 1 );
 	RenderCaps.PixelShaderVersion			= 0;
 	return &RenderCaps;
 }

@@ -49,7 +49,7 @@ Every file above (the native, web and Android sets) opens with a section of its 
 
 ```ini
 [ConfigVersion]
-Version=1
+Version=5
 ```
 
 `appInit` makes a player's `UT2003.ini` and `User.ini` as byte copies of `Default.ini` and `DefUser.ini` when they are
@@ -77,3 +77,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | 2 | `[Engine.Input] E=Use` in `User.ini`: `E` is unbound there (`U` is Use). |
 | 3 | Nothing it uses: `[ufront.AutoFOV]` no longer has `AutoFOVUI` and `UIScale` (the HUD keeps the player's `HudScale`), so a `UT2003.ini` of version 2 keeps an `AutoFOVUI=1` and a `UIScale=1.000000` that nothing reads. |
 | 4 | `[ufront.AutoFOV] UIFit=0` (the native, web and Android sets): the key; without it the engine draws the HUD and the menus over the whole window, as with 0. |
+| 5 | `[OpenGL4Drv.OpenGL4RenderDevice]` (every set): the section; without it OpenGL4Drv runs with its compiled defaults, which differ in `NumAASamples=4` on the desktop. |

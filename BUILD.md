@@ -177,6 +177,7 @@ through OpenSL ES and is built without C++20 modules (`ALSOFT_ENABLE_MODULES=OFF
 |---|---|---|
 | `-GL4ESRENDERER` | `GL4ESDrv.GL4ESRenderDevice` | every build (the only GL device on the web and Android; the web ini's default) |
 | `-OPENGLRENDERER` | `OpenGLDrv.OpenGLRenderDevice` | native and Windows (the native ini's default) |
+| `-OPENGL4RENDERER` | `OpenGL4Drv.OpenGL4RenderDevice` | every build (never the default) |
 | `-SOFTWARERENDERER` | `PixoDrv.PixoRenderDevice` | 32-bit native and Windows (`USE_PIXOMATIC`) |
 | `-NULLRENDERER` | `Engine.NullRenderDevice` | every build |
 
@@ -194,6 +195,13 @@ the first two replacements off.
 - `[<Device>] NumAASamples` (OpenGLDrv, GL4ESDrv; 0 = off): MSAA sample count. The native ini ships 0, the web ini
   4. On the web it decides the WebGL `antialias` flag only. An ini without the key is read through the old
   `MultisampleBuffers`/`MultisampleSamples` pair.
+- OpenGL4Drv draws every pass with a GLSL program, on an OpenGL 4.1 core context (the newest macOS has), an OpenGL ES
+  3.0 one or WebGL 2; `[OpenGL4Drv.OpenGL4RenderDevice] UseOpenGLES=True` asks for ES 3.0 on the desktop, and a GPU
+  without OpenGL 4.1 gets it anyway. `Source/OpenGL4Drv/Src/OpenGL4Programs.cpp` generates a program per kind of pass
+  and draws with one general program until the driver has built the pass's own in the background.
+  `UseGeneralShader=True` there, or `-GENERALSHADER` for one run, draws with the general program only;
+  `-WAITFORSHADERS` waits for each pass's own, and `-UFRONTLOG` logs what is built. Without S3TC the device
+  decompresses DXT textures to RGBA8. World-space texture coordinates and spotlight directions follow D3D9Drv.
 - DXT textures (GL4ESDrv) go to the GPU as they are where it has S3TC. Where it has not, gl4es transcodes them at
   upload to ASTC 4x4 (decoded at 8-bit precision where the GPU offers it) or ETC2, and only with neither decodes them
   to RGBA8 (`LIBGL_AVOID16BITS`). The transcode happens in the texture precache at level load (`Finished precaching

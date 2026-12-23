@@ -88,7 +88,8 @@ struct FTestVertices : public FVertexStream
 {
 	QWORD CacheId;
 	TArray<FTestVertex> V;
-	FTestVertices() { CacheId = MakeCacheID(CID_RenderVertices); }
+	UBOOL ThreeCoords;		// U2 is the first coordinates' third, as a static projector's vertices have it
+	FTestVertices() : ThreeCoords(0) { CacheId = MakeCacheID(CID_RenderVertices); }
 	virtual QWORD GetCacheId() { return CacheId; }
 	virtual INT GetRevision() { return 1; }
 	virtual INT GetStride() { return sizeof(FTestVertex); }
@@ -98,9 +99,9 @@ struct FTestVertices : public FVertexStream
 		C[0] = FVertexComponent( CT_Float3, FVF_Position );
 		C[1] = FVertexComponent( CT_Float3, FVF_Normal );
 		C[2] = FVertexComponent( CT_Color, FVF_Diffuse );
-		C[3] = FVertexComponent( CT_Float2, FVF_TexCoord0 );
+		C[3] = FVertexComponent( ThreeCoords ? CT_Float3 : CT_Float2, FVF_TexCoord0 );
 		C[4] = FVertexComponent( CT_Float2, FVF_TexCoord1 );
-		return 5;
+		return ThreeCoords ? 4 : 5;
 	}
 	virtual void GetStreamData( void* Dest ) { appMemcpy( Dest, &V(0), GetSize() ); }
 	virtual void GetRawStreamData( void** Dest, INT ) { *Dest = NULL; }
@@ -256,6 +257,7 @@ static UTexMatrix* TexMatrix( UMaterial* Material, INT Source, INT Count, const 
 }
 
 static FTestVertices*	GVertices;
+static FTestVertices*	GProjectorVertices;
 static FTestIndices*	GIndices;
 static FTestColors*		GColors;
 
@@ -286,15 +288,21 @@ static void MakeSphere()
 			for( INT k=0; k<6; k++ )
 				GIndices->I.AddItem( Quad[k] );
 		}
+
+	GProjectorVertices				= new FTestVertices;
+	GProjectorVertices->V			= GVertices->V;
+	GProjectorVertices->ThreeCoords	= 1;
+	for( INT i=0; i<GProjectorVertices->V.Num(); i++ )
+		GProjectorVertices->V(i).U2 = 1.f;
 }
 
 struct FSceneOptions
 {
-	UBOOL		Dynamic, Static, Modulate2X, Fog, Spot, LightingOnly, Color2;
+	UBOOL		Dynamic, Static, Modulate2X, Fog, Spot, LightingOnly, Color2, StaticProjector;
 	FBaseTexture* Lightmap;
 	FMatrix		LocalToWorld;
 	ECullMode	Cull;
-	FSceneOptions() : Dynamic(0), Static(1), Modulate2X(0), Fog(0), Spot(0), LightingOnly(0), Color2(0), Lightmap(NULL), LocalToWorld(FMatrix::Identity), Cull(CM_None) {}
+	FSceneOptions() : Dynamic(0), Static(1), Modulate2X(0), Fog(0), Spot(0), LightingOnly(0), Color2(0), StaticProjector(0), Lightmap(NULL), LocalToWorld(FMatrix::Identity), Cull(CM_None) {}
 };
 
 static FMatrix Translate( FLOAT X, FLOAT Y, FLOAT Z ) { return FTranslationMatrix( FVector(X,Y,Z) ); }
@@ -331,7 +339,7 @@ static void DrawSphere( FRenderInterface* RI, UMaterial* Material, const FSceneO
 	RI->SetLight( 5, O.Spot ? NULL : &Light );
 	RI->SetDistanceFog( O.Fog, 200.f, 340.f, FColor(180,90,40) );
 	RI->SetMaterial( Material );
-	FVertexStream* Streams[2] = { GVertices, GColors };
+	FVertexStream* Streams[2] = { O.StaticProjector ? GProjectorVertices : GVertices, GColors };
 	RI->SetVertexStreams( VS_FixedFunction, Streams, O.Color2 ? 2 : 1 );
 	RI->SetIndexBuffer( GIndices, 0 );
 	RI->DrawPrimitive( PT_TriangleList, 0, GIndices->I.Num()/3, 0, GVertices->V.Num()-1 );
@@ -660,6 +668,29 @@ static void DrawScenes()
 		O.Static = 0;
 		DrawSphere( RI, Projector, O );
 		End( RI, *FString::Printf( TEXT("projector_%i"), i ) );
+	}
+
+	// Static projectors that are blended onto the frame by their texture's alpha, without a base material: where the
+	// texture is clear, the red stays.
+	for( INT i=0; i<2; i++ )
+	{
+		UTexture* Clear = AlphaTexture();
+		for( INT t=0; t<64*64; t++ )
+			if( ((FColor*)&Clear->Mips(0).DataArray(0))[t].A != 255 )
+				((FColor*)&Clear->Mips(0).DataArray(0))[t].A = 0;
+		UProjectorMaterial* Projector = Make<UProjectorMaterial>();
+		Projector->Projected			= Clear;
+		Projector->BaseMaterialBlending	= PB_AlphaBlend;
+		Projector->FrameBufferBlending	= PB_AlphaBlend;
+		Projector->bStaticProjector		= 1;
+		Projector->bGradient			= i;
+		Projector->bProjectOnBackfaces	= i;
+		FRenderInterface* RI = Begin();
+		DrawSphere( RI, Bitmap( new FTestTexture( 64, FColor(200,60,40), FColor(120,30,20) ) ), Plain );
+		FSceneOptions O = Plain;
+		O.StaticProjector = 1;
+		DrawSphere( RI, Projector, O );
+		End( RI, *FString::Printf( TEXT("diff_projector_alpha_blend_%i"), i ) );
 	}
 
 	TerrainScenes( CastChecked<UBitmapMaterial>( Checker ), CastChecked<UBitmapMaterial>( Checker2 ), Plain );

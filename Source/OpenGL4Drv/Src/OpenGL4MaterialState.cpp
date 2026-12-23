@@ -2913,9 +2913,11 @@ UBOOL FGL4RenderInterface::SetProjectorMaterial( UProjectorMaterial* ProjectorMa
 					}
 					case PB_AlphaBlend:
 					{
+						// The attenuation times the projected texture's alpha (D3DDrv: D3DTOP_MODULATE): where the
+						// texture is clear the stage's colour (the vertex colour, with no base material) stays unseen.
 						MaterialState->Stages[StagesUsed].ColorOp	= GL_REPLACE;
 						MaterialState->Stages[StagesUsed].ColorArg1 = GL_PREVIOUS;
-						MaterialState->Stages[StagesUsed].AlphaOp	= GL_REPLACE;
+						MaterialState->Stages[StagesUsed].AlphaOp	= GL_MODULATE;
 						MaterialState->Stages[StagesUsed].AlphaArg1 = GL_PRIMARY_COLOR;
 						MaterialState->Stages[StagesUsed].AlphaArg2 = GL_PREVIOUS;
 						break;

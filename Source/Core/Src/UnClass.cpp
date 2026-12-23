@@ -869,7 +869,11 @@ void UClass::Bind()
 		}
 		else if( !GIsEditor )
 		{
-			appErrorf( TEXT("Can't bind to native class %s"), GetPathName() );
+			// A class that the other machine named acts as its parent instead.
+			if( GIsNetObjectLoad )
+				debugf( NAME_Warning, TEXT("Can't bind to native class %s"), GetPathName() );
+			else
+				appErrorf( TEXT("Can't bind to native class %s"), GetPathName() );
 		}
 	}
 	if( !ClassConstructor && GetSuperClass() )
@@ -1606,8 +1610,7 @@ void UFunction::Bind()
 		appSprintf( Proc, TEXT("int%sexec%s"), GetOwnerClass()->GetNameCPP(), GetName() );
 		UPackage* ClassPackage = GetOwnerClass()->GetOuterUPackage();
 		Native* Ptr = (Native*)ClassPackage->GetDllExport( Proc, 1 );
-		if( Ptr )
-			Func = *Ptr;
+		Func = Ptr ? *Ptr : &UObject::execUndefined;
 	}
 	unguard;
 }
@@ -1816,6 +1819,12 @@ void NativeLayoutMismatch( UStruct* Struct, INT ScriptSize, INT NativeSize )
 {
 	GLayoutMismatches++;
 	debugf( NAME_Warning, TEXT("Native class layout: %s is %i bytes in script, %i in C++"), Struct->GetFullName(), ScriptSize, NativeSize );
+	if( GIsNetObjectLoad )
+	{
+		// The other machine only named the class: an object of it is as large as both layouts need.
+		Struct->PropertiesSize = Max( ScriptSize, NativeSize );
+		return;
+	}
 #if PLATFORM_64BITS
 	if( !GLayoutWarnOnly )
 		appErrorf( TEXT("Native class %s is %i bytes in script, %i in C++ (ucc verifyclasses lists every such class)"), Struct->GetPathName(), ScriptSize, NativeSize );

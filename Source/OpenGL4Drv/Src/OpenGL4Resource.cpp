@@ -127,8 +127,10 @@ void FGL4Texture::Release()
 INT FGL4Texture::CalculateFootprint()
 {
 	INT	Bytes = 0;
+	// (The transcoded formats have the size of DXT5.)
+	const ETextureFormat Format = IsDXTC(CachedFormat) && RenDev->TranscodeFormat ? TEXF_DXT5 : CachedFormat;
 	for( INT MipIndex=0; MipIndex<Max(1,CachedNumMips - CachedFirstMip); MipIndex++ )
-		Bytes += GetBytesPerPixel( CachedFormat, (CachedWidth >> MipIndex) * (CachedHeight >> MipIndex) );
+		Bytes += GetBytesPerPixel( Format, (CachedWidth >> MipIndex) * (CachedHeight >> MipIndex) );
 	return IsCubemap ? Bytes * 6 : Bytes;
 }
 
@@ -152,10 +154,23 @@ UBOOL FGL4Texture::UploadMip(FTexture* Source,GLenum Target,INT MipLevel,INT Lev
 			Data = RenDev->Scratch( Size );
 			appMemzero( Data, Size );
 		}
-		GL4.CompressedTexImage2D(
-			Target, Level,
-			Format == TEXF_DXT1 ? GL_COMPRESSED_RGBA_S3TC_DXT1_EXT : Format == TEXF_DXT3 ? GL_COMPRESSED_RGBA_S3TC_DXT3_EXT : GL_COMPRESSED_RGBA_S3TC_DXT5_EXT,
-			MipWidth, MipHeight, 0, Size, Data );
+		if( RenDev->TranscodeFormat )
+		{
+			const INT	EncodedSize	= GL4TranscodeSize( MipWidth, MipHeight );
+			BYTE*		Encoded		= new BYTE[EncodedSize];
+			if( !GL4TranscodeDXT( Data, Format == TEXF_DXT1 ? 1 : Format == TEXF_DXT3 ? 3 : 5, MipWidth, MipHeight, RenDev->TranscodeFormat, Encoded ) )
+			{
+				debugf( NAME_Warning, TEXT("OpenGL4: a %ix%i texture could not be transcoded"), MipWidth, MipHeight );
+				appMemzero( Encoded, EncodedSize );
+			}
+			GL4.CompressedTexImage2D( Target, Level, RenDev->TranscodeFormat, MipWidth, MipHeight, 0, EncodedSize, Encoded );
+			delete [] Encoded;
+		}
+		else
+			GL4.CompressedTexImage2D(
+				Target, Level,
+				Format == TEXF_DXT1 ? GL_COMPRESSED_RGBA_S3TC_DXT1_EXT : Format == TEXF_DXT3 ? GL_COMPRESSED_RGBA_S3TC_DXT3_EXT : GL_COMPRESSED_RGBA_S3TC_DXT5_EXT,
+				MipWidth, MipHeight, 0, Size, Data );
 	}
 	else
 	{
@@ -166,7 +181,7 @@ UBOOL FGL4Texture::UploadMip(FTexture* Source,GLenum Target,INT MipLevel,INT Lev
 		BYTE*	Converted	= NULL;
 		if( IsDXTC(SourceFormat) )
 		{
-			// The GPU has no S3TC.
+			// The GPU has no format for it.
 			if( Source->GetUTexture() )
 				Source->GetUTexture()->ConvertDXT( MipLevel, 1, 0, &Converted );
 			Data = Converted;
@@ -297,7 +312,7 @@ void FGL4Texture::Cache(FBaseTexture* SourceTexture)
 	const INT	USize	= Max( 1, Width  >> FirstMip ),
 				VSize	= Max( 1, Height >> FirstMip );
 	// WebGL takes a DXT texture of whole 4x4 blocks only.
-	const ETextureFormat Format = IsDXTC(SourceFormat) && RenDev->SupportsS3TC && !((USize | VSize) & 3) ? SourceFormat : TEXF_RGBA8;
+	const ETextureFormat Format = IsDXTC(SourceFormat) && RenDev->SupportsDXT && !((USize | VSize) & 3) ? SourceFormat : TEXF_RGBA8;
 	const UBOOL	Create	= !TextureID || CachedWidth != USize || CachedHeight != VSize || CachedFirstMip != FirstMip
 						|| CachedNumMips != NumMips || CachedFormat != Format || IsCubemap != (Cubemap != NULL);
 	const GLenum Target	= Cubemap ? GL_TEXTURE_CUBE_MAP : GL_TEXTURE_2D;
@@ -309,6 +324,9 @@ void FGL4Texture::Cache(FBaseTexture* SourceTexture)
 	}
 	RenDev->BindTexture( 0, Target, TextureID );
 	IsCubemap = Cubemap != NULL;
+	// DXT data has no more than eight bits a channel; the GPU samples ASTC faster at that than at its own sixteen.
+	if( Create && IsDXTC(Format) && RenDev->SupportsASTCPrecision )
+		GL4.TexParameteri( Target, GL_TEXTURE_ASTC_DECODE_PRECISION_EXT, GL_RGBA8 );
 
 	INT NumLevels = 1;
 	if( CompositeTexture )

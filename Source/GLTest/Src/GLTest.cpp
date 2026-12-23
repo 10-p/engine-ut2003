@@ -1,11 +1,11 @@
 /*=============================================================================
 	GLTest.cpp: draws synthetic scenes through a GL render device's FRenderInterface and writes each as a PPM.
 
-	  gltest old|gl4|es3|gl4general|es3general <output folder>
+	  gltest old|gl4|es3|gl4general|es3general|es3astc|es3etc2 <output folder>
 
 	Runs in a folder with a Default.ini and a DefUser.ini; no game assets. "old" is OpenGLDrv, the others
 	OpenGL4Drv on an OpenGL 4.1 core or an OpenGL ES 3.0 context, with every pass's own program or with the
-	general one only.
+	general one only; es3astc and es3etc2 transcode the DXT textures.
 =============================================================================*/
 
 #ifdef __EMSCRIPTEN__
@@ -134,7 +134,7 @@ struct FTestIndices : public FIndexBuffer
 	virtual void GetContents( void* Dest ) { appMemcpy( Dest, &I(0), GetSize() ); }
 };
 
-// A checker of two colors with an alpha gradient, in BGRA8 with mipmaps, or in DXT1.
+// A checker of two colors with an alpha gradient, in BGRA8 with mipmaps, or in DXT1 or DXT5. DXT1 with A below B has transparent texels for A.
 struct FTestTexture : public FTexture
 {
 	QWORD			CacheId;
@@ -142,8 +142,8 @@ struct FTestTexture : public FTexture
 	ETextureFormat	Format;
 	TArray<BYTE>	Mips[12];
 
-	FTestTexture( INT InSize, FColor A, FColor B, UBOOL HasMips=1, UBOOL DXT=0 )
-	:	Size( InSize ), NumMips( HasMips ? appCeilLogTwo(InSize)+1 : 1 ), Format( DXT ? TEXF_DXT1 : TEXF_RGBA8 )
+	FTestTexture( INT InSize, FColor A, FColor B, UBOOL HasMips=1, INT DXT=0 )
+	:	Size( InSize ), NumMips( HasMips ? appCeilLogTwo(InSize)+1 : 1 ), Format( DXT == 5 ? TEXF_DXT5 : DXT ? TEXF_DXT1 : TEXF_RGBA8 )
 	{
 		CacheId = MakeCacheID(CID_RenderTexture);
 		for( INT m=0; m<NumMips; m++ )
@@ -151,14 +151,26 @@ struct FTestTexture : public FTexture
 			const INT S = Size >> m;
 			if( DXT )
 			{
-				const INT Blocks = Max(1,S/4);
-				Mips[m].Add( Blocks*Blocks*8 );
+				const INT Blocks = Max(1,S/4), BlockSize = DXT == 5 ? 16 : 8;
+				Mips[m].Add( Blocks*Blocks*BlockSize );
 				for( INT b=0; b<Blocks*Blocks; b++ )
 				{
-					BYTE* P = &Mips[m](b*8);
+					BYTE* P = &Mips[m](b*BlockSize);
+					if( DXT == 5 )
+					{
+						// Each of the eight alphas between the two in turn.
+						QWORD Alphas = 0;
+						for( INT i=0; i<16; i++ )
+							Alphas |= (QWORD)((i/4 + b) & 7) << (3*i);
+						P[0] = 250;
+						P[1] = 20;
+						for( INT i=0; i<6; i++ )
+							P[2+i] = (BYTE)(Alphas >> (8*i));
+						P += 8;
+					}
 					*(_WORD*)(P+0) = A.HiColor565();
 					*(_WORD*)(P+2) = B.HiColor565();
-					*(DWORD*)(P+4) = ((b ^ (b/Blocks)) & 1) ? 0x55555555 : 0x00000000;
+					*(DWORD*)(P+4) = ((b ^ (b/Blocks)) & 1) ? 0x55555555 : Format == TEXF_DXT1 && A.HiColor565() < B.HiColor565() ? 0xffffffff : 0x00000000;
 				}
 				continue;
 			}
@@ -196,12 +208,12 @@ struct FTestCubemap : public FCubemap
 {
 	QWORD CacheId;
 	FTestTexture* Faces[6];
-	FTestCubemap()
+	FTestCubemap( INT DXT=0 )
 	{
 		CacheId = MakeCacheID(CID_RenderTexture);
 		static const FColor Colors[6] = { FColor(255,0,0), FColor(0,255,0), FColor(0,0,255), FColor(255,255,0), FColor(0,255,255), FColor(255,0,255) };
 		for( INT i=0; i<6; i++ )
-			Faces[i] = new FTestTexture( 32, Colors[i], FColor(255,255,255) );
+			Faces[i] = new FTestTexture( 32, Colors[i], FColor(255,255,255), 1, DXT );
 	}
 	virtual QWORD GetCacheId() { return CacheId; }
 	virtual INT GetRevision() { return 1; }
@@ -209,7 +221,7 @@ struct FTestCubemap : public FCubemap
 	virtual INT GetHeight() { return 32; }
 	virtual INT GetFirstMip() { return 0; }
 	virtual INT GetNumMips() { return 6; }
-	virtual ETextureFormat GetFormat() { return TEXF_RGBA8; }
+	virtual ETextureFormat GetFormat() { return Faces[0]->Format; }
 	virtual ETexClampMode GetUClamp() { return TC_Clamp; }
 	virtual ETexClampMode GetVClamp() { return TC_Clamp; }
 	virtual FTexture* GetFace( INT Face ) { return Faces[Face]; }
@@ -541,6 +553,16 @@ static void DrawScenes()
 	FSceneOptions Plain, O;
 	Scene( TEXT("texture"), Checker );
 	Scene( TEXT("dxt1"), Dxt );
+	{
+		UFinalBlend* Blend = Make<UFinalBlend>();
+		Blend->Material				= Bitmap( new FTestTexture( 64, FColor(10,140,20), FColor(230,20,40), 1, 1 ) );
+		Blend->FrameBufferBlending	= FB_AlphaBlend;
+		Scene( TEXT("dxt1_alpha"), Blend );
+		Blend = Make<UFinalBlend>();
+		Blend->Material				= Bitmap( new FTestTexture( 64, FColor(230,20,40), FColor(10,140,20), 1, 5 ) );
+		Blend->FrameBufferBlending	= FB_AlphaBlend;
+		Scene( TEXT("dxt5_alpha"), Blend );
+	}
 	O = Plain; O.Static = 0;
 	Scene( TEXT("no_static_light"), Checker, O );
 	O = Plain; O.Cull = CM_CW;
@@ -622,6 +644,7 @@ static void DrawScenes()
 	Scene( TEXT("diff_world_moved"), TexMatrix( Checker, TCS_WorldCoords, TCN_3DCoords, Scale(0.01f) * Translate(0.3f,0.2f,0) ), O );
 	Scene( TEXT("env_camera"), TexMatrix( Cube, TCS_CameraEnvMapCoords, TCN_3DCoords, FMatrix::Identity ), O );
 	Scene( TEXT("env_world"), TexMatrix( Cube, TCS_WorldEnvMapCoords, TCN_3DCoords, FMatrix::Identity ), O );
+	Scene( TEXT("env_world_dxt"), TexMatrix( Bitmap( new FTestCubemap(1) ), TCS_WorldEnvMapCoords, TCN_3DCoords, FMatrix::Identity ), O );
 
 	// Shaders.
 	{
@@ -762,16 +785,22 @@ static void DrawScenes()
 	Main.
 -----------------------------------------------------------------------------*/
 
+// (OpenGL4RenderDevice.h)
+extern UBOOL GGL4TestWait, GGL4TestNoS3TC, GGL4TestNoASTC;
+
 int main( int argc, char* argv[] )
 {
 	if( argc != 3 )
 	{
-		fprintf( stderr, "usage: gltest old|gl4|es3|gl4general|es3general <output folder>\n" );
+		fprintf( stderr, "usage: gltest old|gl4|es3|gl4general|es3general|es3astc|es3etc2 <output folder>\n" );
 		return 2;
 	}
 	const UBOOL Old	= strcmp( argv[1], "old" ) == 0,
 				ES	= strncmp( argv[1], "es3", 3 ) == 0,
 				General = strstr( argv[1], "general" ) != NULL;
+	GGL4TestWait	= !General;
+	GGL4TestNoS3TC	= strstr( argv[1], "astc" ) || strstr( argv[1], "etc2" );
+	GGL4TestNoASTC	= strstr( argv[1], "etc2" ) != NULL;
 
 #ifdef __EMSCRIPTEN__
 	mkdir( argv[2], 0777 );
@@ -783,7 +812,8 @@ int main( int argc, char* argv[] )
 	int Result = 0;
 	try
 	{
-		appInit( TEXT("UT2004"), General ? TEXT("-GENERALSHADER -UFRONTLOG CPUSPEED=1000") : TEXT("-WAITFORSHADERS -UFRONTLOG CPUSPEED=1000"), &Malloc, &Log, &Error, &Warn, &FileManager, FConfigCacheIni::Factory, 1 );
+		appInit( TEXT("UT2004"), TEXT("-UFRONTLOG CPUSPEED=1000"), &Malloc, &Log, &Error, &Warn, &FileManager, FConfigCacheIni::Factory, 1 );
+		GConfig->SetString( TEXT("OpenGL4Drv.OpenGL4RenderDevice"), TEXT("UseGeneralShader"), General ? TEXT("True") : TEXT("False"), TEXT("System") );
 		GIsClient	= 1;
 		GIsServer	= GIsEditor = 0;
 		GOutput		= appFromAnsi( argv[2] );

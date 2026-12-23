@@ -8,6 +8,7 @@
 project(OpenGL4Drv CXX)
 
 set(SRC_FILES
+  "Src/GL4Transcode.cpp"
   "Src/OpenGL4Api.cpp"
   "Src/OpenGL4Drv.cpp"
   "Src/OpenGL4MaterialState.cpp"
@@ -29,4 +30,10 @@ if(EMSCRIPTEN)
   target_link_libraries(${PROJECT_NAME} PRIVATE Core Engine)
 else()
   target_link_libraries(${PROJECT_NAME} PRIVATE Core Engine SDL2::SDL2-static)
+endif()
+
+# The ASTC and ETC2 encoders of a GPU without S3TC: gl4es's build makes the library, nothing else of gl4es is used.
+if(TARGET texencoders)
+  target_link_libraries(${PROJECT_NAME} PRIVATE texencoders)
+  target_compile_definitions(${PROJECT_NAME} PRIVATE GL4_TEXENCODERS)
 endif()

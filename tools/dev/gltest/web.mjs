@@ -1,6 +1,6 @@
 // web.mjs -- run GLTest's web build in a headless Chromium of its own and save its images.
 //
-//   node tools/dev/gltest/web.mjs <build dir> <out dir> [es3|es3general]
+//   node tools/dev/gltest/web.mjs <build dir> <out dir> [es3|es3general|es3astc|es3etc2]
 //   python3 tools/dev/gltest/compare.py <run.sh's out dir>/es3 <out dir>
 //
 // A build configured with -DUE_BUILD_GLTEST=ON. CHROMIUM names the browser (default: chromium). It is driven through
@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, basename, extname } from 'node:path';
 
 const [build, out, device = 'es3'] = process.argv.slice(2);
-if (!out) { console.error('usage: web.mjs <build dir> <out dir> [es3|es3general]'); process.exit(2); }
+if (!out) { console.error('usage: web.mjs <build dir> <out dir> [es3|es3general|es3astc|es3etc2]'); process.exit(2); }
 const dir = join(build, 'Source/GLTest');
 mkdirSync(out, { recursive: true });
 

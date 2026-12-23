@@ -851,7 +851,7 @@ void FGL4ProgramCache::Init( UOpenGL4RenderDevice* RenDev )
 	General = GL4NewProgram();
 	appMemset( &General->Key, 0xff, sizeof(General->Key) );		// no pass yet
 	Start( RenDev, General, Vertex, Fragment );
-	if( !RenDev->SupportsBackgroundBuilds || RenDev->GeneralProgramOnly )
+	if( !RenDev->SupportsBackgroundBuilds || RenDev->UseGeneralShader )
 		Finish( RenDev, General );
 
 	unguard;
@@ -912,9 +912,9 @@ FGL4Program* FGL4ProgramCache::Find( UOpenGL4RenderDevice* RenDev, const FGL4Pro
 	const UBOOL Covered = Poll( RenDev, General, Loading );
 	if( !P->Program )
 	{
-		if( Covered && RenDev->GeneralProgramOnly )
+		if( Covered && RenDev->UseGeneralShader )
 			return General;
-		if( Covered && !RenDev->WaitForPrograms && !Loading )
+		if( Covered && !GGL4TestWait && !Loading )
 		{
 			// Without background builds a new program waits for its turn, unless the level is loading.
 			if( !RenDev->SupportsBackgroundBuilds && appSeconds() - LastBuild < BuildInterval )
@@ -939,7 +939,7 @@ FGL4Program* FGL4ProgramCache::Find( UOpenGL4RenderDevice* RenDev, const FGL4Pro
 		}
 		Start( RenDev, P, Vertex, Fragment );
 	}
-	if( !Covered || !RenDev->SupportsBackgroundBuilds || RenDev->WaitForPrograms )
+	if( !Covered || !RenDev->SupportsBackgroundBuilds || GGL4TestWait )
 	{
 		Finish( RenDev, P );
 		LastBuild = appSeconds();

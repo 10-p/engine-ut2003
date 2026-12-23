@@ -7,6 +7,9 @@
 
 const float GL4DefaultMipBias = -0.5f;
 
+// GLTest's: every pass waits for its own program; the GPU is taken for one without S3TC, or without ASTC as well.
+extern UBOOL GGL4TestWait, GGL4TestNoS3TC, GGL4TestNoASTC;
+
 #ifndef OPENGL4DRV_API
 #define OPENGL4DRV_API DLL_IMPORT
 #endif
@@ -52,10 +55,10 @@ public:
 	// The context.
 	UBOOL						ValidContext,
 								IsES,				// OpenGL ES or WebGL: GLSL ES, no BGRA uploads
-								SupportsS3TC,
-								SupportsBackgroundBuilds,	// KHR_parallel_shader_compile
-								GeneralProgramOnly,			// UseGeneralShader, or -GENERALSHADER for one run
-								WaitForPrograms;			// -WAITFORSHADERS: a test of the passes' own programs
+								SupportsDXT,				// DXT textures stay compressed, as they are or in TranscodeFormat
+								SupportsASTCPrecision,		// EXT_texture_compression_astc_decode_mode
+								SupportsBackgroundBuilds;	// KHR_parallel_shader_compile
+	GLenum						TranscodeFormat;			// what DXT textures are transcoded to without S3TC (GL4Transcode.h), or 0
 	INT							NumTextureUnits,
 								MaxTextureSize;
 	FRenderCaps					RenderCaps;

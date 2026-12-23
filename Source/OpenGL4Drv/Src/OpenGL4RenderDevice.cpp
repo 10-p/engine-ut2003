@@ -13,6 +13,8 @@
 
 IMPLEMENT_CLASS(UOpenGL4RenderDevice);
 
+UBOOL GGL4TestWait = 0, GGL4TestNoS3TC = 0, GGL4TestNoASTC = 0;
+
 UOpenGL4RenderDevice::UOpenGL4RenderDevice()
 :	RenderInterface(this)
 {
@@ -198,10 +200,26 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 	NumTextureUnits = Min( NumTextureUnits, UseTextureUnits() );
 
 	// One extension on the desktop and most ES drivers; ANGLE and WebGL have their own names.
-	SupportsS3TC = FindExt( "GL_EXT_texture_compression_s3tc" )
-				|| FindExt( "GL_WEBGL_compressed_texture_s3tc" )
-				|| (FindExt( "GL_ANGLE_texture_compression_dxt3" ) && FindExt( "GL_ANGLE_texture_compression_dxt5" ));
-	UseCompressedLightmaps &= SupportsS3TC;
+	const UBOOL SupportsS3TC = !GGL4TestNoS3TC
+							&& (FindExt( "GL_EXT_texture_compression_s3tc" )
+							||	FindExt( "GL_WEBGL_compressed_texture_s3tc" )
+							||	(FindExt( "GL_ANGLE_texture_compression_dxt3" ) && FindExt( "GL_ANGLE_texture_compression_dxt5" )));
+	TranscodeFormat = 0;
+	if( !SupportsS3TC )
+	{
+		// OpenGL ES 3.0 has ETC2, but WebGL 2 only by its extension.
+#ifdef __EMSCRIPTEN__
+		const UBOOL HasETC2 = FindExt( "GL_WEBGL_compressed_texture_etc" );
+#else
+		const UBOOL HasETC2 = IsES;
+#endif
+		TranscodeFormat = GL4TranscodeFormat(
+			!GGL4TestNoASTC && (FindExt( "GL_KHR_texture_compression_astc_ldr" ) || FindExt( "GL_WEBGL_compressed_texture_astc" )),
+			HasETC2 );
+	}
+	SupportsDXT				= SupportsS3TC || TranscodeFormat;
+	SupportsASTCPrecision	= TranscodeFormat == GL4_ASTC_4x4 && FindExt( "GL_EXT_texture_compression_astc_decode_mode" );
+	UseCompressedLightmaps &= SupportsDXT;
 
 	FLOAT Anisotropy = 1.f;
 	if( FindExt( "GL_EXT_texture_filter_anisotropic" ) || FindExt( "GL_ARB_texture_filter_anisotropic" ) )
@@ -244,11 +262,11 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 	SupportsBackgroundBuilds = FindExt( "GL_KHR_parallel_shader_compile" ) || FindExt( "GL_ARB_parallel_shader_compile" );
 	if( SupportsBackgroundBuilds && GL4.MaxShaderCompilerThreads )
 		GL4.MaxShaderCompilerThreads( 0xffffffff );
-	GeneralProgramOnly = UseGeneralShader || ParseParam( appCmdLine(), TEXT("GENERALSHADER") );
-	WaitForPrograms = ParseParam( appCmdLine(), TEXT("WAITFORSHADERS") );
 
 	debugf( TEXT("OpenGL4: %s, %i texture units, S3TC %s, anisotropy %i, %i samples, lightmap filter %s, background shader builds %s"),
-		IsES ? TEXT("GLSL ES 3.00") : TEXT("GLSL 4.10"), NumTextureUnits, SupportsS3TC ? TEXT("yes") : TEXT("no (textures are decompressed)"),
+		IsES ? TEXT("GLSL ES 3.00") : TEXT("GLSL 4.10"), NumTextureUnits, SupportsS3TC ? TEXT("yes")
+			: TranscodeFormat == GL4_ASTC_4x4	? TEXT("no (textures are transcoded to ASTC 4x4)")
+			: TranscodeFormat					? TEXT("no (textures are transcoded to ETC2)") : TEXT("no (textures are decompressed)"),
 		appRound(Anisotropy), Samples, UseBicubicLightmaps ? TEXT("bicubic") : TEXT("bilinear"),
 		SupportsBackgroundBuilds ? TEXT("yes") : TEXT("no") );
 
@@ -704,7 +722,7 @@ FRenderCaps* UOpenGL4RenderDevice::GetRenderCaps()
 {
 	RenderCaps.HardwareTL					= 1;
 	// A layer takes two texture units (SetTerrainLayers). A level that is loaded before the first mode is set asks too.
-	RenderCaps.MaxSimultaneousTerrainLayers	= ParseParam( appCmdLine(), TEXT("SEPARATETERRAIN") ) ? 1 : UseTextureUnits() / 2;
+	RenderCaps.MaxSimultaneousTerrainLayers	= UseTextureUnits() / 2;
 	RenderCaps.PixelShaderVersion			= 0;
 	return &RenderCaps;
 }

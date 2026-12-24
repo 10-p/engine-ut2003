@@ -93,6 +93,10 @@ target_compile_definitions(${PROJECT_NAME} PRIVATE WITH_SPEEX=0)
 
 list(APPEND LINK_PACKAGES SDL2Drv)
 
+# OpenGL4Drv is in every build; its registration header has no GL declarations.
+list(APPEND LINK_PACKAGES OpenGL4Drv)
+target_include_directories(${PROJECT_NAME} PRIVATE ${CMAKE_SOURCE_DIR}/Source/OpenGL4Drv/Inc)
+
 # Tell SDLLaunch.cpp which render drivers are linked in, so its includes / registrants /
 # dead-code refs match the link set exactly. An absent UE_RENDER_* macro evaluates to 0 via #if.
 if(EMSCRIPTEN)

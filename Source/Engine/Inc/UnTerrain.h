@@ -245,6 +245,7 @@ struct FTerrainSectorRenderPass
 {
 	ATerrainInfo* TerrainInfo;
 	INT RenderCombinationNum;
+	INT SortOrder;		// ATerrainInfo::GenerateMergedPasses: its place among a triangle's passes; -1: the pass's in the sector
 
 	TArray<_WORD> Indices;
 	INT NumTriangles;
@@ -254,6 +255,7 @@ struct FTerrainSectorRenderPass
 
 	FTerrainSectorRenderPass()
 	:	RenderCombinationNum(-1)
+	,	SortOrder			(-1)
 	,	NumTriangles		(0)
 	,	NumIndices			(0)
 	,	MinIndex			(0)
@@ -335,6 +337,7 @@ class ENGINE_API UTerrainSector : public UObject
 	inline UBOOL IsTriangleAll( INT Layer, INT X, INT Y, INT Tri, UBOOL Turned, BYTE AlphaValue );
 	UBOOL IsSectorAll( INT Layer, BYTE AlphaValue );
 	UBOOL PassShouldRenderTriangle( INT Pass, INT X, INT Y, INT Tri, UBOOL Turned );
+	void CollectMergeTriangles( const TArray<INT>& SectorLayers );
 		
 
 	// Projectors
@@ -480,6 +483,7 @@ class ENGINE_API ATerrainInfo : public AInfo
 	// internal
 	void CheckComputeDataOnLoad();
 	INT GetRenderCombinationNum( TArray<INT>& Layers, ETerrainRenderMethod RenderMethod );
+	void GenerateMergedPasses( INT MaxLayers );
 	void UpdateVertices( FLOAT Time, INT StartX, INT StartY, INT EndX, INT EndY );
 	void UpdateTriangles( INT StartX, INT StartY, INT EndX, INT EndY, UBOOL UpdateLighting=0 );
 	void CalcCoords();

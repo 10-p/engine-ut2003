@@ -923,6 +923,8 @@ if(EMSCRIPTEN)
   # The web stack: SDL2 + GL4ES + WebRTC.
   add_subdirectory(Source/SDL2Drv)
   add_subdirectory(Source/GL4ESDrv)
+  # The native OpenGL 4.1 / OpenGL ES 3.0 / WebGL 2 device (-OPENGL4RENDERER).
+  add_subdirectory(Source/OpenGL4Drv)
   add_subdirectory(Source/WebRTCDrv)
   set(UE_HAS_SDL2DRV ON)
   set(UE_HAS_GL4ESDRV ON)
@@ -930,6 +932,8 @@ else() # gl4es
   # SDL2 + the GL4ES translation layer + desktop OpenGL.
   add_subdirectory(Source/SDL2Drv)
   add_subdirectory(Source/GL4ESDrv)
+  # The native OpenGL 4.1 / OpenGL ES 3.0 / WebGL 2 device (-OPENGL4RENDERER).
+  add_subdirectory(Source/OpenGL4Drv)
   set(UE_HAS_SDL2DRV ON)
   set(UE_HAS_GL4ESDRV ON)
   # OpenGLDrv on the same SDL2 stack: one binary carries both GL render devices and the player picks at
@@ -938,6 +942,12 @@ else() # gl4es
     add_subdirectory(Source/OpenGLDrv)
     set(UE_HAS_OPENGLDRV ON)
   endif()
+endif()
+
+# The render devices' test program (Source/GLTest), native Linux and the web.
+option(UE_BUILD_GLTEST "Build GLTest, which draws synthetic scenes through the GL render devices" OFF)
+if(UE_BUILD_GLTEST AND (EMSCRIPTEN OR (UE_HAS_OPENGLDRV AND NOT MINGW)))
+  add_subdirectory(Source/GLTest)
 endif()
 
 # Optional Pixomatic software render device (-SOFTWARERENDERER). Native only.

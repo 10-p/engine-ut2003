@@ -225,7 +225,7 @@ FString olddir(GFileManager->GetDefaultDirectory());
 	FString fullpath(GFileManager->GetDefaultDirectory());
 	GFileManager->SetDefaultDirectory(*olddir);
 
-	// The root itself or something below it, not a neighbour whose name starts the same.
+	// The web root and what is below it.
 	const TCHAR Next = fullpath.Len() > WebRootRealPath.Len() ? (*fullpath)[WebRootRealPath.Len()] : 0;
 	if (fullpath.Left(WebRootRealPath.Len()) != WebRootRealPath || (Next && Next != '/' && Next != '\\' && WebRootRealPath.Right(1) != TEXT("/") && WebRootRealPath.Right(1) != TEXT("\\")))
 	{

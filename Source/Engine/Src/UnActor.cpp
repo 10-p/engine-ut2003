@@ -1117,7 +1117,6 @@ void AActor::PostNetReceive()
 {
 	guard(AActor::PostNetReceive);
 
-	// A physics mode that this actor cannot have is not taken over.
 	if
 	(	Physics!=SavedPhysics && Physics!=PHYS_Karma
 	&&	(Physics>=PHYS_MAX || IsA(AKVehicle::StaticClass())) )

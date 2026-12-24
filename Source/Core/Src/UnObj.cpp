@@ -814,9 +814,6 @@ void UObject::LoadConfig( UBOOL Propagate, UClass* Class, const TCHAR* InFilenam
 	:	(PerObject && Outer!=GObjTransientPkg)
 	?	GetOuter()->GetName()
 	:	*GetClass()->ClassConfigName;
-	const FString OwnFile = appScriptFilename( Filename );
-	if( !InFilename )
-		Filename = *OwnFile;
 	for( TFieldFlagIterator<UProperty,CLASS_IsAUProperty> It(Class); It; ++It )
 	{
 		if( It->PropertyFlags & CPF_Config )

@@ -211,6 +211,28 @@ void UObject::execUndefined( FFrame& Stack, RESULT_DECL  )
 	unguardexecSlow;
 }
 
+//////////////////////////
+// Reading through None //
+//////////////////////////
+
+// An expression read through None has an empty result. The context leaves its address in GNoneResult; an assignment
+// (execLet), an optional parameter with a default (P_GET_..._OPTX) and a case know the type, empty it and take the
+// address back.
+
+static void ClearResult( UProperty* Property, void* Result )
+{
+	if( Property->PropertyFlags & CPF_NeedCtorLink )
+	{
+		TArray<BYTE> Zero;
+		Zero.AddZeroed( Property->ElementSize );
+		Property->CopySingleValue( Result, &Zero(0) );
+	}
+	else appMemzero( Result, Property->ElementSize );
+}
+
+// The dynamic array element that GPropAddr points to: GProperty is then the array.
+static BYTE* GPropElementAddr = NULL;
+
 ///////////////
 // Variables //
 ///////////////
@@ -312,7 +334,10 @@ void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 		GPropObject = NULL;
 		GProperty = NULL;
 		if( Result )
+		{
 			appMemzero( Result, bSize );
+			GNoneResult = Result;
+		}
 	}
 	unguardexec;
 }
@@ -423,6 +448,8 @@ void UObject::execDynArrayElement( FFrame& Stack, RESULT_DECL )
 		}
 
 		GPropAddr = (BYTE*)Array->GetData() + Index * ArrayProp->Inner->ElementSize;
+		if( !Result )
+			GPropElementAddr = GPropAddr;
 
 		// Add scaled offset to base pointer.
 		if( Result )
@@ -571,6 +598,7 @@ void UObject::execStructMember( FFrame& Stack, RESULT_DECL )
 
 	// Set result.
 	GProperty = Property;
+	GPropElementAddr = NULL;
 	GPropObject = this;
 	if( GPropAddr )
 		GPropAddr += Property->Offset;
@@ -599,6 +627,7 @@ void UObject::execStructMember( FFrame& Stack, RESULT_DECL )
     Stack.Step( this, NULL );
 
     GProperty = Property;
+    GPropElementAddr = NULL;
     GPropObject = this;
     // Set result if required
     if( Result && GPropAddr )
@@ -678,6 +707,7 @@ void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 	appMemzero( Buffer,       sizeof(FString) );
 	appMemzero( SwitchBuffer, sizeof(FString) );
 	Stack.Step( Stack.Object, SwitchBuffer );
+	GNoneResult = NULL;
 
 	// Check each case clause till we find a match.
 	for( ; ; )
@@ -693,6 +723,9 @@ void UObject::execSwitch( FFrame& Stack, RESULT_DECL )
 
 		// Get case expression.
 		Stack.Step( Stack.Object, Buffer );
+		if( GNoneResult==Buffer && !bSize )
+			((FString*)Buffer)->Empty();
+		GNoneResult = NULL;
 
 		// Compare.
 		if( bSize ? (appMemcmp(SwitchBuffer,Buffer,bSize)==0) : (*(FString*)SwitchBuffer==*(FString*)Buffer) )
@@ -800,14 +833,15 @@ void UObject::execLet( FFrame& Stack, RESULT_DECL )
 	checkSlow(!IsA(UBoolProperty::StaticClass()));
 
 	// Get variable address.
+	static BYTE Crud[1024];//!!temp
 	GPropAddr = NULL;
+	GPropElementAddr = NULL;
 	Stack.Step( Stack.Object, NULL ); // Evaluate variable.
 	if( !GPropAddr )
 	{
         Stack.Logf( NAME_Warning, TEXT("Attempt to assign variable through None") ); // gam
-		static BYTE Crud[1024];//!!temp
 		GPropAddr = Crud;
-		appMemzero( GPropAddr, sizeof(FString) );
+		appMemzero( Crud, sizeof(Crud) );
 	}
 	else if ( GPropObject )
 		GPropObject->NetDirty(GProperty); //FIXME - use object property instead for performance
@@ -829,8 +863,19 @@ void UObject::execLet( FFrame& Stack, RESULT_DECL )
 				ArrayProp->Inner->DestroyValue((BYTE*)Array->GetData() + ArrayProp->Inner->ElementSize*i);
 			Array->Remove(NewSize, Array->Num()-NewSize, ArrayProp->Inner->ElementSize );
 		}
-	} else
-		Stack.Step( Stack.Object, GPropAddr ); // Evaluate expression into variable.
+	}
+	else
+	{
+		// Evaluate expression into variable.
+		BYTE* const Addr = GPropAddr;
+		UProperty* const Property = Addr==GPropElementAddr ? ((UArrayProperty*)GProperty)->Inner : GProperty;
+		GPropElementAddr = NULL;
+		GNoneResult = NULL;
+		Stack.Step( Stack.Object, Addr );
+		if( GNoneResult==Addr && Addr!=Crud && Property )
+			ClearResult( Property, Addr );
+		GNoneResult = NULL;
+	}
 	unguardexecSlow;
 }
 IMPLEMENT_FUNCTION( UObject, EX_Let, execLet );
@@ -905,7 +950,10 @@ void UObject::execContext( FFrame& Stack, RESULT_DECL )
 		GProperty = NULL;
 		GPropObject = NULL;
 		if( Result )
+		{
 			appMemzero( Result, bSize );
+			GNoneResult = Result;
+		}
 	}
 	unguardexecSlow;
 }

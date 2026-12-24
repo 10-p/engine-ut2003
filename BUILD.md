@@ -176,7 +176,7 @@ through OpenSL ES and is built without C++20 modules (`ALSOFT_ENABLE_MODULES=OFF
 
 | Switch | Render device | Built in |
 |---|---|---|
-| `-GL4ESRENDERER` | `GL4ESDrv.GL4ESRenderDevice` | every build (the only GL device on the web and Android; the web ini's default) |
+| `-GL4ESRENDERER` | `GL4ESDrv.GL4ESRenderDevice` | every build (the default on the web and Android) |
 | `-OPENGLRENDERER` | `OpenGLDrv.OpenGLRenderDevice` | native and Windows (the native ini's default) |
 | `-OPENGL4RENDERER` | `OpenGL4Drv.OpenGL4RenderDevice` | every build (never the default) |
 | `-SOFTWARERENDERER` | `PixoDrv.PixoRenderDevice` | 32-bit native and Windows (`USE_PIXOMATIC`) |

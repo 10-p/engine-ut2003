@@ -345,6 +345,19 @@ UBOOL UOpenGL4RenderDevice::InitContext()
 }
 
 //
+// UOpenGL4RenderDevice::HasContext - whether the context is there. A window that closed took it and every object along:
+// the engine flushes the device after that, and the next mode has a new context.
+//
+UBOOL UOpenGL4RenderDevice::HasContext()
+{
+#ifndef __EMSCRIPTEN__
+	if( ValidContext && SDL_GL_GetCurrentContext() == NULL )
+		ValidContext = 0;
+#endif
+	return ValidContext;
+}
+
+//
 // UOpenGL4RenderDevice::UnSetRes
 //
 void UOpenGL4RenderDevice::UnSetRes()
@@ -352,11 +365,7 @@ void UOpenGL4RenderDevice::UnSetRes()
 	guard(UOpenGL4RenderDevice::UnSetRes);
 
 	RenderInterface.CurrentProgram = NULL;
-	UBOOL ContextLives = ValidContext;
-#ifndef __EMSCRIPTEN__
-	// A window closed before the mode is set again took its context and every object along.
-	ContextLives = ContextLives && SDL_GL_GetCurrentContext() != NULL;
-#endif
+	const UBOOL ContextLives = HasContext();
 	Programs.Empty( ContextLives );
 	if( ContextLives )
 	{
@@ -405,6 +414,7 @@ void UOpenGL4RenderDevice::Flush(UViewport* Viewport)
 {
 	guard(UOpenGL4RenderDevice::Flush);
 
+	HasContext();
 	appMemzero( DynamicVertexStreams, sizeof(DynamicVertexStreams) );
 	appMemzero( DynamicIndexBuffers, sizeof(DynamicIndexBuffers) );
 	while( ResourceList )
@@ -536,11 +546,14 @@ void UOpenGL4RenderDevice::DeleteTexture(GLuint Texture)
 		for( INT i=0; i<2; i++ )
 			if( BoundTexture[Unit][i] == Texture )
 				BoundTexture[Unit][i] = 0;
-	GL4.DeleteTextures( 1, &Texture );
+	if( ValidContext )
+		GL4.DeleteTextures( 1, &Texture );
 }
 
 void UOpenGL4RenderDevice::DeleteFramebuffer(GLuint Framebuffer)
 {
+	if( !ValidContext )
+		return;
 	if( BoundFramebuffer == Framebuffer )
 		BindFramebuffer( 0 );
 	GL4.DeleteFramebuffers( 1, &Framebuffer );
@@ -563,7 +576,8 @@ void UOpenGL4RenderDevice::DeleteBuffer(GLuint Buffer)
 		if( BoundBuffer[i] == Buffer )
 			BoundBuffer[i] = 0;
 	RenderInterface.CommittedArrays.NumStreams = INDEX_NONE;
-	GL4.DeleteBuffers( 1, &Buffer );
+	if( ValidContext )
+		GL4.DeleteBuffers( 1, &Buffer );
 }
 
 void UOpenGL4RenderDevice::SetBlendFunc(GLenum Src,GLenum Dest)

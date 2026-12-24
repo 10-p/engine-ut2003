@@ -117,7 +117,7 @@ void FGL4Texture::Release()
 {
 	if( RenderTargetSurface )
 		RenDev->DeleteFramebuffer( RenderTargetSurface );
-	if( DepthStencilSurface )
+	if( DepthStencilSurface && RenDev->ValidContext )
 		GL4.DeleteRenderbuffers( 1, &DepthStencilSurface );
 	if( TextureID )
 		RenDev->DeleteTexture( TextureID );

@@ -726,7 +726,7 @@ FRenderCaps* UOpenGL4RenderDevice::GetRenderCaps()
 {
 	RenderCaps.HardwareTL					= 1;
 	// A layer takes two texture units (SetTerrainLayers). A level that is loaded before the first mode is set asks too.
-	RenderCaps.MaxSimultaneousTerrainLayers	= UseTextureUnits() / 2;
+	RenderCaps.MaxMergedTerrainLayers		= UseTextureUnits() / 2;
 	RenderCaps.PixelShaderVersion			= 0;
 	return &RenderCaps;
 }

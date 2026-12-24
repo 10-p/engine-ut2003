@@ -417,7 +417,7 @@ static void Scene( const TCHAR* Name, UMaterial* Material, const FSceneOptions& 
 // which is what OpenGLDrv draws. Over: they go over a sphere that is there, as the layers after a shader's do.
 static void TerrainScene( const TCHAR* Name, UBitmapMaterial** Layers, UBitmapMaterial** Alphas, INT NumLayers, UMaterial* Over, const FSceneOptions& O )
 {
-	const UBOOL CanMerge = GDevice->GetRenderCaps()->MaxSimultaneousTerrainLayers >= NumLayers;
+	const UBOOL CanMerge = GDevice->GetRenderCaps()->MaxMergedTerrainLayers >= NumLayers;
 	TArray<FColor> Pixels[2];
 	for( INT Merge=0; Merge<=(CanMerge ? 1 : 0); Merge++ )
 	{

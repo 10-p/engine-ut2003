@@ -225,9 +225,7 @@ FString olddir(GFileManager->GetDefaultDirectory());
 	FString fullpath(GFileManager->GetDefaultDirectory());
 	GFileManager->SetDefaultDirectory(*olddir);
 
-	// The web root and what is below it.
-	const TCHAR Next = fullpath.Len() > WebRootRealPath.Len() ? (*fullpath)[WebRootRealPath.Len()] : 0;
-	if (fullpath.Left(WebRootRealPath.Len()) != WebRootRealPath || (Next && Next != '/' && Next != '\\' && WebRootRealPath.Right(1) != TEXT("/") && WebRootRealPath.Right(1) != TEXT("\\")))
+	if (fullpath.Len() < WebRootRealPath.Len() || fullpath.Left(WebRootRealPath.Len()) != WebRootRealPath)
 	{
 		debugf( NAME_Log, TEXT("WebServer: Filename not under web root: %s <-> %s"), *fullpath, *WebRootRealPath );
 		return false;

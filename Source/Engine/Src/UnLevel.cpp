@@ -592,11 +592,6 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 			if( URL.Map.Right(4)!=TEXT(".dem") )
 				URL.Map += TEXT(".dem");
 			URL.Map = appScriptFilename( *URL.Map );
-			if( appRefusedPath( *URL.Map ) )
-			{
-				Ar.Logf( TEXT("DEMOREC: refused, a file outside the game's folders") );
-				return 1;
-			}
 			debugf( TEXT("Attempting to record demo %s"), *URL.Map );
 			UClass* DemoDriverClass = StaticLoadClass( UNetDriver::StaticClass(), NULL, TEXT("ini:Engine.Engine.DemoRecordingDevice"), NULL, LOAD_NoFail, NULL );
 			DemoRecDriver           = ConstructObject<UNetDriver>( DemoDriverClass );
@@ -624,11 +619,6 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 				Temp = Temp.Left(i) + Temp.Mid(i+4);
 			FURL URL(NULL, *Temp, TRAVEL_Absolute);
 			URL.Map += TEXT(".dem");
-			if( appRefusedPath( *URL.Map ) )
-			{
-				Ar.Logf( TEXT("DEMOPLAY: refused, a file outside the game's folders") );
-				return 1;
-			}
 			debugf( TEXT("Attempting to play demo %s"), *URL.Map );
 			UGameEngine* GameEngine = CastChecked<UGameEngine>( Engine );
 			if( GameEngine->GPendingLevel )

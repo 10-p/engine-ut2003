@@ -2055,7 +2055,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 				while( *Str==' ' )
 					Str++;
 				// The folders are set in the settings file only.
-				if( appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) || appKeptSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+				if( appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
 					Ar.Logf( NAME_ExecWarning, TEXT("%s %s is set in the settings file only"), Class->GetName(), Property->GetName() );
 				else
 					GlobalSetProperty( Str, Class, Property, Property->Offset, 1 );
@@ -2120,7 +2120,7 @@ UBOOL UObject::StaticExec( const TCHAR* Cmd, FOutputDevice& Ar )
 			return 1;
 	    }
 
-		if( appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) || appKeptSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
+		if( appIsFolderSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() ) )
 		{
 			Ar.Logf( NAME_ExecWarning, TEXT("%s %s is set in the settings file only"), ObjectName, PropertyName );
 			return 1;

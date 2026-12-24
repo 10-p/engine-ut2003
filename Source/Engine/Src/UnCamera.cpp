@@ -627,11 +627,7 @@ UBOOL UViewport::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 	{
 		TCHAR Filename[512]; // gam
 		if( ParseToken( Cmd, Filename, ARRAY_COUNT(Filename), 0 ) )
-		{
-			if( appRefusedPath( Filename ) )
-				Ar.Logf( TEXT("EXEC: refused, a file outside the game's folders") );
-			else ExecMacro( Filename, Ar );
-		}
+			ExecMacro( Filename, Ar );
 		return 1;
 	}
 	else if( Console && Console->ScriptConsoleExec(Cmd,Ar,Actor->Pawn) )

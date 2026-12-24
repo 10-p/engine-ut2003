@@ -1370,7 +1370,13 @@ void UFileChannel::ReceivedBunch( FInBunch& Bunch )
 		// Receiving a file sent from the other side.
 		checkSlow(Bunch.GetNumBytes());
 		if( Download )
+		{
 			Download->ReceiveData( Bunch.GetData(), Bunch.GetNumBytes() );
+
+			// A download that failed is over.
+			if( *Download->Error && !Bunch.bClose )
+				Close();
+		}
 	}
 	else
 	{

@@ -219,8 +219,13 @@ void UObject::execUndefined( FFrame& Stack, RESULT_DECL  )
 // as it is). Where a reference is wider, it leaves the address in GNoneResult; an assignment (execLet) and an optional
 // parameter with a default (P_GET_OBJECT_OPTX) know the type, clear the rest and take the address back.
 
+#if PLATFORM_64BITS
 static void ClearResult( UProperty* Property, void* Result )
 {
+	// (A dynamic array stands for one of its elements here.)
+	UArrayProperty* Array = Cast<UArrayProperty>( Property );
+	if( Array )
+		Property = Array->Inner;
 	if( Property->PropertyFlags & CPF_NeedCtorLink )
 	{
 		TArray<BYTE> Zero;
@@ -229,9 +234,7 @@ static void ClearResult( UProperty* Property, void* Result )
 	}
 	else appMemzero( Result, Property->ElementSize );
 }
-
-// The dynamic array element that GPropAddr points to: GProperty is then the array.
-static BYTE* GPropElementAddr = NULL;
+#endif
 
 ///////////////
 // Variables //
@@ -450,8 +453,6 @@ void UObject::execDynArrayElement( FFrame& Stack, RESULT_DECL )
 		}
 
 		GPropAddr = (BYTE*)Array->GetData() + Index * ArrayProp->Inner->ElementSize;
-		if( !Result )
-			GPropElementAddr = GPropAddr;
 
 		// Add scaled offset to base pointer.
 		if( Result )
@@ -600,7 +601,6 @@ void UObject::execStructMember( FFrame& Stack, RESULT_DECL )
 
 	// Set result.
 	GProperty = Property;
-	GPropElementAddr = NULL;
 	GPropObject = this;
 	if( GPropAddr )
 		GPropAddr += Property->Offset;
@@ -629,7 +629,6 @@ void UObject::execStructMember( FFrame& Stack, RESULT_DECL )
     Stack.Step( this, NULL );
 
     GProperty = Property;
-    GPropElementAddr = NULL;
     GPropObject = this;
     // Set result if required
     if( Result && GPropAddr )
@@ -833,7 +832,6 @@ void UObject::execLet( FFrame& Stack, RESULT_DECL )
 	// Get variable address.
 	static BYTE Crud[1024];//!!temp
 	GPropAddr = NULL;
-	GPropElementAddr = NULL;
 	Stack.Step( Stack.Object, NULL ); // Evaluate variable.
 	if( !GPropAddr )
 	{
@@ -865,14 +863,20 @@ void UObject::execLet( FFrame& Stack, RESULT_DECL )
 	else
 	{
 		// Evaluate expression into variable.
+#if PLATFORM_64BITS
 		BYTE* const Addr = GPropAddr;
-		UProperty* const Property = Addr==GPropElementAddr ? ((UArrayProperty*)GProperty)->Inner : GProperty;
-		GPropElementAddr = NULL;
+		UProperty* const Property = GProperty;
 		GNoneResult = NULL;
 		Stack.Step( Stack.Object, Addr );
-		if( GNoneResult==Addr && Addr!=Crud && Property )
-			ClearResult( Property, Addr );
-		GNoneResult = NULL;
+		if( GNoneResult )
+		{
+			if( GNoneResult==Addr && Addr!=Crud && Property )
+				ClearResult( Property, Addr );
+			GNoneResult = NULL;
+		}
+#else
+		Stack.Step( Stack.Object, GPropAddr );
+#endif
 	}
 	unguardexecSlow;
 }

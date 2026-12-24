@@ -38,7 +38,7 @@ void UWebRequest::execDecodeBase64( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(Encoded);
 	P_FINISH;
 
-	TCHAR *Decoded = (TCHAR *)appAlloca((Encoded.Len() / 4 * 3 + 1) * sizeof(TCHAR));
+	TCHAR *Decoded = (TCHAR *)appAlloca(((Encoded.Len() / 4 + 1) * 3 + 1) * sizeof(TCHAR));
 	check(Decoded);
 
 	FString Base64Map(TEXT("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"));
@@ -225,7 +225,9 @@ FString olddir(GFileManager->GetDefaultDirectory());
 	FString fullpath(GFileManager->GetDefaultDirectory());
 	GFileManager->SetDefaultDirectory(*olddir);
 
-	if (fullpath.Len() < WebRootRealPath.Len() || fullpath.Left(WebRootRealPath.Len()) != WebRootRealPath)
+	// The root itself or something below it, not a neighbour whose name starts the same.
+	const TCHAR Next = fullpath.Len() > WebRootRealPath.Len() ? (*fullpath)[WebRootRealPath.Len()] : 0;
+	if (fullpath.Left(WebRootRealPath.Len()) != WebRootRealPath || (Next && Next != '/' && Next != '\\' && WebRootRealPath.Right(1) != TEXT("/") && WebRootRealPath.Right(1) != TEXT("\\")))
 	{
 		debugf( NAME_Log, TEXT("WebServer: Filename not under web root: %s <-> %s"), *fullpath, *WebRootRealPath );
 		return false;

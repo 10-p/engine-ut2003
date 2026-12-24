@@ -895,6 +895,7 @@ void UActorChannel::ReceivedBunch( FInBunch& Bunch )
 			{
 				// Not an element of this property.
 				debugf( NAME_DevNet, TEXT("Received element %i of %s in %s"), Element, It->GetName(), Actor->GetFullName() );
+				Actor->PostNetReceive();
 				Bunch.SetInError();
 				return;
 			}

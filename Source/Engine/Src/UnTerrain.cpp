@@ -3858,7 +3858,9 @@ void ATerrainInfo::UpdateDecorations( INT SectorIndex )
 				for (INT i=0; i<DecoLayer.MaxPerQuad; i++)
 				{						
 					FLOAT temp = GetLayerAlpha(GlobalX,GlobalY,0,DensityMap) / 255.f;			
-					if (appSRand() < (temp * DecoLayer.DensityMultiplier.GetSRand()))
+					// The number that is compared is drawn first, as in the retail game: the compiler may evaluate in any order.
+					const FLOAT Random = appSRand();
+					if (Random < (temp * DecoLayer.DensityMultiplier.GetSRand()))
 					{
 						INT TempIndex = DecoLayerData(LayerIndex).Sectors(SectorIndex).DecoInfo.AddZeroed(1);
 						FDecoInfo& DecoInfo = DecoLayerData(LayerIndex).Sectors(SectorIndex).DecoInfo( TempIndex );

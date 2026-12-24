@@ -334,7 +334,7 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 				DemoEnded = 1;
 				if( NoFrameCap && InitialFrameStart != 0 )
 					ReportTimedPlayback( this );
-				if( Loop )
+				if( Loop && Notify->NotifyGetLevel() )
 					GetLevel()->Exec( *(FString(TEXT("DEMOPLAY "))+(*LoopURL.String())), *GLog );
 				return;
 			}
@@ -354,10 +354,15 @@ void UDemoRecDriver::TickDispatch( FLOAT DeltaTime )
 				// Busy-wait until it's time to play the frame.
 				// WARNING: use appSleep() if appSeconds() isn't using CPU timestamp!
 				// appSleep(ServerPacketTime - Time);
-				DOUBLE t = appSeconds() + (ServerPacketTime - Time);
+				DOUBLE t = appSeconds() + Min( ServerPacketTime - (DOUBLE)Time, 2.0 );
 				while(appSeconds() < t);			
 			}
 			*FileAr << PacketBytes;
+			if( FileAr->IsError() || PacketBytes>PACKETSIZE )
+			{
+				debugf( NAME_Warning, TEXT("Demo %s is damaged"), *DemoFilename );
+				goto AtEnd;
+			}
 
 			// Read data from file.
 			FileAr->Serialize( Data, PacketBytes );

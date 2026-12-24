@@ -332,6 +332,11 @@ void UCanvas::WrapStringToArray( const TCHAR *Text, TArray<FString> *OutArray, f
 
 	if (pFont == NULL)
 		pFont = this->Font;
+	if (pFont == NULL)
+	{
+		(*OutArray)(OutArray->AddZeroed()) = FString(Text);
+		return;
+	}
 
 	do
 	{

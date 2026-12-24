@@ -645,7 +645,7 @@ void ULinkerLoad::VerifyImport( INT i )
 				else
 				{
 					if( GIsEditor && !GIsUCC )
-						EdLoadErrorf( FEdLoadError::TYPE_RESOURCE, *GetImportFullName(i) );
+						EdLoadErrorf( FEdLoadError::TYPE_RESOURCE, TEXT("%s"), *GetImportFullName(i) );
 					debugf( NAME_Warning, TEXT("Missing %s %s"), FindClass->GetName(), *GetImportFullName(i) );
 					SafeReplace = 1;
 				}
@@ -814,7 +814,12 @@ UObject* ULinkerLoad::CreateExport( INT Index )
 		// Get the object's class.
 		UClass* LoadClass = (UClass*)IndexToObject( Export.ClassIndex );
 		if( !LoadClass )
+		{
+			// Only a class has none in the file.
+			if( Export.ClassIndex!=0 )
+				return NULL;
 			LoadClass = UClass::StaticClass();
+		}
 		check(LoadClass);
 		check(LoadClass->GetClass()==UClass::StaticClass());
 		if( (LoadClass->GetFName()==NAME_Camera) || (LoadClass->GetFName()==NAME_PlayerInput) )//oldver

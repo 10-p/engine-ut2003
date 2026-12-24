@@ -211,6 +211,31 @@ void UObject::execUndefined( FFrame& Stack, RESULT_DECL  )
 	unguardexecSlow;
 }
 
+//////////////////////////
+// Reading through None //
+//////////////////////////
+
+// The context clears a result read through None by its size in the 32-bit game (0, for text and dynamic arrays, leaves it
+// as it is). Where a reference is wider, it leaves the address in GNoneResult; an assignment (execLet) and an optional
+// parameter with a default (P_GET_OBJECT_OPTX) know the type, clear the rest and take the address back.
+
+#if PLATFORM_64BITS
+static void ClearResult( UProperty* Property, void* Result )
+{
+	// (A dynamic array stands for one of its elements here.)
+	UArrayProperty* Array = Cast<UArrayProperty>( Property );
+	if( Array )
+		Property = Array->Inner;
+	if( Property->PropertyFlags & CPF_NeedCtorLink )
+	{
+		TArray<BYTE> Zero;
+		Zero.AddZeroed( Property->ElementSize );
+		Property->CopySingleValue( Result, &Zero(0) );
+	}
+	else appMemzero( Result, Property->ElementSize );
+}
+#endif
+
 ///////////////
 // Variables //
 ///////////////
@@ -312,7 +337,12 @@ void UObject::execClassContext( FFrame& Stack, RESULT_DECL )
 		GPropObject = NULL;
 		GProperty = NULL;
 		if( Result )
+		{
 			appMemzero( Result, bSize );
+#if PLATFORM_64BITS
+			GNoneResult = bSize ? Result : NULL;
+#endif
+		}
 	}
 	unguardexec;
 }
@@ -800,14 +830,14 @@ void UObject::execLet( FFrame& Stack, RESULT_DECL )
 	checkSlow(!IsA(UBoolProperty::StaticClass()));
 
 	// Get variable address.
+	static BYTE Crud[1024];//!!temp
 	GPropAddr = NULL;
 	Stack.Step( Stack.Object, NULL ); // Evaluate variable.
 	if( !GPropAddr )
 	{
         Stack.Logf( NAME_Warning, TEXT("Attempt to assign variable through None") ); // gam
-		static BYTE Crud[1024];//!!temp
 		GPropAddr = Crud;
-		appMemzero( GPropAddr, sizeof(FString) );
+		appMemzero( Crud, sizeof(Crud) );
 	}
 	else if ( GPropObject )
 		GPropObject->NetDirty(GProperty); //FIXME - use object property instead for performance
@@ -829,8 +859,25 @@ void UObject::execLet( FFrame& Stack, RESULT_DECL )
 				ArrayProp->Inner->DestroyValue((BYTE*)Array->GetData() + ArrayProp->Inner->ElementSize*i);
 			Array->Remove(NewSize, Array->Num()-NewSize, ArrayProp->Inner->ElementSize );
 		}
-	} else
-		Stack.Step( Stack.Object, GPropAddr ); // Evaluate expression into variable.
+	}
+	else
+	{
+		// Evaluate expression into variable.
+#if PLATFORM_64BITS
+		BYTE* const Addr = GPropAddr;
+		UProperty* const Property = GProperty;
+		GNoneResult = NULL;
+		Stack.Step( Stack.Object, Addr );
+		if( GNoneResult )
+		{
+			if( GNoneResult==Addr && Addr!=Crud && Property )
+				ClearResult( Property, Addr );
+			GNoneResult = NULL;
+		}
+#else
+		Stack.Step( Stack.Object, GPropAddr );
+#endif
+	}
 	unguardexecSlow;
 }
 IMPLEMENT_FUNCTION( UObject, EX_Let, execLet );
@@ -905,7 +952,12 @@ void UObject::execContext( FFrame& Stack, RESULT_DECL )
 		GProperty = NULL;
 		GPropObject = NULL;
 		if( Result )
+		{
 			appMemzero( Result, bSize );
+#if PLATFORM_64BITS
+			GNoneResult = bSize ? Result : NULL;
+#endif
+		}
 	}
 	unguardexecSlow;
 }

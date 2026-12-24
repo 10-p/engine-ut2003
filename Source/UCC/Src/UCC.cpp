@@ -367,6 +367,7 @@ printf("INTEL_ORDER32() test %s.\n", x == 0x1000000 ? "succeeded" : "failed");
 					if( Class )
 					{
 						UCommandlet* Default = (UCommandlet*)Class->GetDefaultObject();
+						Default->LoadLocalized();	// (the texts are in the localization files)
 						if( Default->HelpCmd != TEXT("") )
 							new(Items)FString( FString(TEXT("   ucc ")) + RightPad(Default->HelpCmd,21) + TEXT(" ") + Default->HelpOneLiner );
 					}
@@ -411,6 +412,7 @@ printf("INTEL_ORDER32() test %s.\n", x == 0x1000000 ? "succeeded" : "failed");
 				if( Help )
 				{
 					// Get help on it.
+					Default->LoadLocalized();
 					if( Default->HelpUsage!=TEXT("") )
 					{
 						Warn.Logf( TEXT("Usage:") );
@@ -482,6 +484,7 @@ printf("INTEL_ORDER32() test %s.\n", x == 0x1000000 ? "succeeded" : "failed");
 			{
 				ShowBanner( Warn );
 				Warn.Logf( TEXT("Commandlet %s not found"), *Token );
+				ErrorLevel = 1;
 			}
 		}
 		appPreExit();

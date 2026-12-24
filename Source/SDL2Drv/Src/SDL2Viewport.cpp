@@ -1000,7 +1000,14 @@ void USDL2Viewport::ToggleFullscreen()
     else if( !(Actor->ShowFlags & SHOW_ChildWindow) )
     {
         debugf(TEXT("AttemptFullscreen"));
+        const INT WindowX = SizeX, WindowY = SizeY;
         TryRenderDevice( TEXT("ini:Engine.Engine.RenderDevice"), INDEX_NONE, INDEX_NONE, 1 );
+        // The mode was refused: back to the window.
+        if( !RenDev )
+            TryRenderDevice( TEXT("ini:Engine.Engine.RenderDevice"), WindowX, WindowY, 0 );
+        if( !RenDev )
+            appErrorf( TEXT("Render device %s could not start: no window or GL context for it"),
+                GConfig->GetStr( TEXT("Engine.Engine"), TEXT("RenderDevice"), TEXT("System") ) );
     }
     unguard;
 }

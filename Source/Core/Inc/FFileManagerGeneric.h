@@ -118,11 +118,13 @@ public:
 								Result = COPY_ReadFail;
 								break;
 							}
-                            if( uncompress( UncBuffer, (uLongf *) &UncSize, ComBuffer, ComSize ) != Z_OK )
+							uLongf zlibUncSize = (uLongf) UncSize;  // cast to platform word size.
+							if( uncompress( UncBuffer, &zlibUncSize, ComBuffer, ComSize ) != Z_OK )
 							{
 								Result = COPY_DecompFail;
 								break;
 							}
+							UncSize = (DWORD) zlibUncSize; // cast from platform word size.
 							Dest->Serialize( UncBuffer, UncSize );
 							if( Dest->IsError() )
 							{
@@ -153,12 +155,13 @@ public:
 								Result = COPY_ReadFail;
 								break;
 							}
-							DWORD ComSize = MAXCOMPSIZE;
-							if( compress( ComBuffer, (uLongf *) &ComSize, UncBuffer, UncSize ) != Z_OK )
+							uLongf zlibComSize = MAXCOMPSIZE;
+							if( compress( ComBuffer, &zlibComSize, UncBuffer, UncSize ) != Z_OK )
 							{
 								Result = COPY_CompFail;
 								break;							
 							}
+							DWORD ComSize = (DWORD) zlibComSize;  // cast from platform word size.
 							Dest->Serialize( &ComSize, sizeof(ComSize) );
 							Dest->Serialize( &UncSize, sizeof(UncSize) );
 							Dest->Serialize( ComBuffer, ComSize );
@@ -243,7 +246,8 @@ public:
 	{
 		// Move file manually.
 		guard(FFileManagerGeneric::Move);
-		if( !Copy(Dest,Src,ReplaceExisting,EvenIfReadOnly,Attributes,FILECOPY_Normal,NULL) )
+		// Copy answers COPY_OK, which is 0, when it copied.
+		if( Copy(Dest,Src,ReplaceExisting,EvenIfReadOnly,Attributes,FILECOPY_Normal,NULL) != COPY_OK )
 			return 0;
 		Delete( Src, 1, 1 );
 		return 1;

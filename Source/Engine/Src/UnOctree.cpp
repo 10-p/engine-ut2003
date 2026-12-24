@@ -1591,7 +1591,7 @@ void FCollisionOctree::AddActor(AActor* Actor)
 void FCollisionOctree::RemoveActor(AActor* Actor)
 {
 	guard(FCollisionOctree::RemoveActor);
-	check(Actor->bCollideActors);
+	check(Actor->bCollideActors || Actor->IsInOctree());	// (its flag can change while it is in the tree)
 
 #if TIME_OCTREE				
 	MyClock Dummy(&Add_Count, &Add_Millisec);

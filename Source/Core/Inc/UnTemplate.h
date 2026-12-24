@@ -497,6 +497,8 @@ public:
 			Ar << AR_INDEX(A.ArrayNum);
 			if( Ar.IsLoading() )
 			{
+				if( !Ar.CheckCount( A.ArrayNum ) )
+					A.ArrayNum = 0;
 				A.ArrayMax = A.ArrayNum;
 				A.Realloc( sizeof(T) );
 			}
@@ -512,6 +514,8 @@ public:
 			// Load array.
 			INT NewNum = 0; // gam
 			Ar << AR_INDEX(NewNum);
+			if( !Ar.CheckCount( NewNum ) )
+				NewNum = 0;
 			A.Empty( NewNum );
 			for( INT i=0; i<NewNum; i++ )
 				Ar << *new(A)T;
@@ -1367,14 +1371,14 @@ public:
 	FString Caps() const
 	{
 		FString New( **this );
-		for( INT i=0; i<ArrayNum; i++ )
+		for( INT i=0; i<New.ArrayNum; i++ )
 			New(i) = appToUpper(New(i));
 		return New;
 	}
 	FString Locs() const
 	{
 		FString New( **this );
-		for( INT i=0; i<ArrayNum; i++ )
+		for( INT i=0; i<New.ArrayNum; i++ )
 			New(i) = appToLower(New(i));
 		return New;
 	}

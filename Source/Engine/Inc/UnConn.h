@@ -87,6 +87,7 @@ class ENGINE_API UNetConnection : public UPlayer
 	DOUBLE			LastTickTime;			// Last time of polling.
 	DOUBLE			LastRepTime;			// Time of last replication.
 	INT				QueuedBytes;			// Bytes assumed to be queued up.
+	UBOOL			PassedLogin;			// Whether the server has let the client in: JOIN needs it.
 	INT				TickCount;				// Count of ticks.
 
 	// Merge info.

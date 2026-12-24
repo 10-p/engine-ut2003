@@ -770,9 +770,9 @@ void UObject::execAssert( FFrame& Stack, RESULT_DECL )
 	DWORD Value=0;
 	Stack.Step( Stack.Object, &Value );
 
-	// Check it.
+	// Check it. What a server sends may fail one: its client goes on.
 	if( !Value )
-		Stack.Logf( NAME_Critical, TEXT("Assertion failed, line %i"), wLine );
+		Stack.Logf( GIsNetClient ? NAME_ScriptWarning : NAME_Critical, TEXT("Assertion failed, line %i"), wLine );
 
 	unguardexecSlow;
 }
@@ -3900,7 +3900,7 @@ void UObject::execLocalize( FFrame& Stack, RESULT_DECL )
 	P_GET_STR(PackageName);
 	P_FINISH;
 
-	*(FString*)Result = Localize( *SectionName, *KeyName, *PackageName );
+	*(FString*)Result = Localize( *SectionName, *KeyName, *PackageName.Left(NAME_SIZE-1) );	// as long as a package's name can be
 
 	unguardexecSlow;
 }
@@ -4071,6 +4071,27 @@ IMPLEMENT_FUNCTION( UObject, 118, execDisable );
 // Property text //
 ///////////////////
 
+// Room for a property's value as text: strings, lists and structs take what they hold.
+static INT PropertyTextRoom( UProperty* Property, BYTE* Value )
+{
+	guardSlow(PropertyTextRoom);
+	INT Room = 1024;
+	UStrProperty*    Str    = Cast<UStrProperty>( Property );
+	UArrayProperty*  Array  = Cast<UArrayProperty>( Property );
+	UStructProperty* Struct = Cast<UStructProperty>( Property );
+	if( Str )
+		Room += ((FString*)Value)->Len();
+	else if( Array )
+		for( INT i=0; i<((FArray*)Value)->Num(); i++ )
+			Room += PropertyTextRoom( Array->Inner, (BYTE*)((FArray*)Value)->GetData() + i*Array->Inner->ElementSize );
+	else if( Struct )
+		for( TFieldIterator<UProperty> It(Struct->Struct); It; ++It )
+			for( INT i=0; i<It->ArrayDim; i++ )
+				Room += PropertyTextRoom( *It, Value + It->Offset + i*It->ElementSize );
+	return Room;
+	unguardSlow;
+}
+
 void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 {
 	guardSlow(UObject::execGetPropertyText);
@@ -4081,13 +4102,13 @@ void UObject::execGetPropertyText( FFrame& Stack, RESULT_DECL )
 	UProperty* Property=FindField<UProperty>( Class, *PropName );
 	if( Property && (Property->GetFlags() & RF_Public) )
 	{
-		TCHAR Temp[1024]=TEXT("");//!!
         for( INT i=0; i<Property->ArrayDim; i++ )
         {
-		    Property->ExportText( i, Temp, (BYTE*)this, (BYTE*)this, PPF_Localized );
+			TArray<TCHAR> Temp( PropertyTextRoom( Property, (BYTE*)this + Property->Offset + i*Property->ElementSize ) );
+		    Property->ExportText( i, &Temp(0), (BYTE*)this, (BYTE*)this, PPF_Localized );
             if( i > 0 )
                 *(FString*)Result += TEXT(",");
-            *(FString*)Result += Temp;
+            *(FString*)Result += &Temp(0);
         }
 		//*(FString*)Result = Temp;
 	}
@@ -4108,6 +4129,7 @@ void UObject::execSetPropertyText( FFrame& Stack, RESULT_DECL )
 	UProperty* Property=FindField<UProperty>( Class, *PropName );
 	if
 	(	(Property)
+	&&	!appKeptSetting( Property->GetOwnerClass()->GetPathName(), Property->GetName() )
 	&&	(Property->GetFlags() & RF_Public)
 	&&	!(Property->PropertyFlags & CPF_Const) )
     {

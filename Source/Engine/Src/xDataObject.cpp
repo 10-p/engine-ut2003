@@ -224,6 +224,7 @@ void AGameInfo::execSavePackage( FFrame& Stack, RESULT_DECL )
 	guard(AGameInfo::execSavePackage);
     P_GET_STR(packageName);
 	P_FINISH;
+	packageName = appScriptFilename( *packageName );
 
     *(DWORD*) Result = 0; 
 
@@ -285,6 +286,7 @@ void AGameInfo::execDeletePackage( FFrame& Stack, RESULT_DECL )
 	guard(AGameInfo::execDeletePackage);
     P_GET_STR(packageName);
 	P_FINISH;
+	packageName = appScriptFilename( *packageName );
 
     checkSlow( packageName.Len() );
 

@@ -410,6 +410,13 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 				return;
 			}
 
+			// Only a packet that was sent can be acknowledged.
+			if( AckPacketId>=OutPacketId )
+			{
+				debugf( NAME_DevNetTraffic, TEXT("Ack of packet %i, which was not sent"), (INT)AckPacketId );
+				return;
+			}
+
 			// Resend any old reliable packets that the receiver hasn't acknowledged.
 			guard(ReceivedVirtualNak);
 			if( AckPacketId>OutAckPacketId )
@@ -569,6 +576,13 @@ void UNetConnection::ReceivedPacket( FBitReader& Reader )
 			guard(DispatchDataToChannel);
 			Channel->ReceivedRawBunch( Bunch ); //warning: May destroy channel.
 			InBunAcc++;
+
+			// Disconnect if we received a corrupted packet from the client (eg server crash attempt).
+			if( !Driver->ServerConnection && Bunch.IsCriticalError() )
+			{
+				debugf( NAME_DevNetTraffic, TEXT("Received corrupted packet data from client %s.  Disconnecting."), *LowLevelGetRemoteAddress() );
+				State = USOCK_Closed;
+			}
 			unguard;
 
 			unguard;

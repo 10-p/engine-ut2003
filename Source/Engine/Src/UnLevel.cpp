@@ -591,6 +591,7 @@ UBOOL ULevel::Exec( const TCHAR* Cmd, FOutputDevice& Ar )
 		{
 			if( URL.Map.Right(4)!=TEXT(".dem") )
 				URL.Map += TEXT(".dem");
+			URL.Map = appScriptFilename( *URL.Map );
 			debugf( TEXT("Attempting to record demo %s"), *URL.Map );
 			UClass* DemoDriverClass = StaticLoadClass( UNetDriver::StaticClass(), NULL, TEXT("ini:Engine.Engine.DemoRecordingDevice"), NULL, LOAD_NoFail, NULL );
 			DemoRecDriver           = ConstructObject<UNetDriver>( DemoDriverClass );
@@ -1102,10 +1103,10 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 		{
 			FGuid Guid(0,0,0,0);
 			Parse( Text, TEXT("GUID=" ), Guid );
-			if( Connection->PackageMap )
+			if( Connection->PackageMap && !Connection->Actor )
 			{
 				for( INT i=0;i<Connection->PackageMap->List.Num();i++ )
-					if( Connection->PackageMap->List(i).Guid == Guid )
+					if( Connection->PackageMap->List(i).Guid == Guid && (Connection->PackageMap->List(i).PackageFlags & PKG_ClientOptional) )
 					{
 						debugf( TEXT("User skipped download of '%s'"), *Connection->PackageMap->List(i).URL );
 						Connection->PackageMap->List.Remove( i );
@@ -1113,7 +1114,7 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 					}
 			}
 		}
-		else if( ParseCommand(&Text,TEXT("LOGIN")) )
+		else if( ParseCommand(&Text,TEXT("LOGIN")) && !Connection->PassedLogin )
 		{
 			// Admit or deny the player here.
 			INT Response=0;
@@ -1163,9 +1164,10 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 				return;
 			}
 
+			Connection->PassedLogin = 1;
 			WelcomePlayer( Connection );
 		}
-		else if( ParseCommand(&Text,TEXT("JOIN")) && !Connection->Actor )
+		else if( ParseCommand(&Text,TEXT("JOIN")) && !Connection->Actor && Connection->PassedLogin )
 		{
 
 			// Make sure Client is verified
@@ -1222,7 +1224,7 @@ void ULevel::NotifyReceivedText( UNetConnection* Connection, const TCHAR* Text )
 			// Extract the GUID and MD5 from the string
 
 			appStrncpy(GUID,Text,33);
-			appStrncpy(MD5,Text+32,33);
+			appStrncpy(MD5,appStrlen(Text)>32 ? Text+32 : TEXT(""),33);
 
 			// Check against the database
 

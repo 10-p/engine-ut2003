@@ -114,6 +114,17 @@ public:
 		return *this;
 	}
 
+	void SetInError()		{ArIsCriticalError = ArIsError = 1;}	// The data is bad: a server drops the client that sent it.
+	// Whether Count items, a byte or more each, can come from this archive: its network limit, or the size of its file.
+	UBOOL CheckCount( INT Count )
+	{
+		const INT Limit = ArMaxSerializeSize ? ArMaxSerializeSize : ArIsPersistent ? TotalSize() : INDEX_NONE;
+		if( Count>=0 && (Limit==INDEX_NONE || Count<=Limit) )
+			return 1;
+		SetInError();
+		return 0;
+	}
+
 	void ThisContainsCode()	{ArContainsCode=true;}	// Sets that this package contains code
 	// Constructor.
 	FArchive()
@@ -125,11 +136,13 @@ public:
 	,   ArIsTrans		(0)
 	,	ArIsPersistent  (0)
 	,   ArIsError       (0)
+	,	ArIsCriticalError(0)
 	,	ArForEdit		(1)
 	,	ArForClient		(1)
 	,	ArForServer		(1)
 	,	ArContainsCode  (0)
 	,	Stopper			(INDEX_NONE)
+	,	ArMaxSerializeSize(0)
 	{}
 
 	// Status accessors.
@@ -142,6 +155,7 @@ public:
 	UBOOL IsNet()			{return (ArNetVer&0x80000000)!=0;}
 	UBOOL IsPersistent()    {return ArIsPersistent;}
 	UBOOL IsError()         {return ArIsError;}
+	UBOOL IsCriticalError() {return ArIsCriticalError;}
 	UBOOL ForEdit()			{return ArForEdit;}
 	UBOOL ForClient()		{return ArForClient;}
 	UBOOL ForServer()		{return ArForServer;}
@@ -226,6 +240,8 @@ protected:
 	UBOOL ArForClient;
 	UBOOL ArForServer;
 	UBOOL ArIsError;
+	UBOOL ArIsCriticalError;
+	INT ArMaxSerializeSize;
 	UBOOL ArContainsCode;			// Quickly tell if an archive contains script code
 
 	// Prevent archive passing a set stopper position

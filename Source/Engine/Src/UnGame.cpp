@@ -2697,9 +2697,8 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 			{
 				SetProgress( *FString::Printf(TEXT("menu:%s"),*DisconnectMenuClass), LocalizeError(TEXT("ConnectionFailed"),TEXT("Engine")), *Error );
 			}
-			else
+			else if( !GPendingLevel->LonePlayer )
 			{
-				// A map with bLonePlayer is joined like any other: it only asks for no coordination between players.
 
 				//@@Cheat Protection
 

@@ -1746,7 +1746,11 @@ public:
 	}
 	FVector GetSRand() const
 	{
-		return FVector( X.GetSRand(), Y.GetSRand(), Z.GetSRand() );		
+		// One draw each, in the order of the retail game: the compiler may evaluate arguments in any order.
+		const FLOAT RandY = Y.GetSRand();
+		const FLOAT RandX = X.GetSRand();
+		const FLOAT RandZ = Z.GetSRand();
+		return FVector( RandX, RandY, RandZ );
 	}	
 	int IsNearlyZero() const
 	{

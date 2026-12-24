@@ -944,8 +944,11 @@ UBOOL UGameEngine::Browse( FURL URL, const TMap<FString,FString>* TravelInfo, FS
 	{
 		// Handle loadgame.
 		guard(LoadURL);
-		FString Error, Temp=FString::Printf( TEXT("%s") PATH_SEPARATOR TEXT("Save%i.usa?load"), *GSys->SavePath, appAtoi(Option) );
-		if( LoadMap(FURL(&LastURL,*Temp,TRAVEL_Partial),NULL,NULL,Error) )
+		FString Error, Temp=FString::Printf( TEXT("%s") PATH_SEPARATOR TEXT("Save%i.usa"), *GSys->SavePath, appAtoi(Option) );
+		// The file goes in by itself: in a URL's text a slash ends the map's name.
+		FURL SaveURL( &LastURL, TEXT("Save?load"), TRAVEL_Partial );
+		SaveURL.Map = Temp;
+		if( LoadMap(SaveURL,NULL,NULL,Error) )
 		{
 			// Copy the hub stack.
 			INT i;

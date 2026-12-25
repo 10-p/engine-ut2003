@@ -799,7 +799,7 @@ static void MatchViewportsToActors( UClient* Client, ULevel* Level, const FURL& 
 static void SetNetClient( UClient* Client, UBOOL bNetClient )
 {
 	guard(SetNetClient);
-	if( GIsNetClient && !bNetClient && Client )
+	if( GIsNetClient && !bNetClient && Client && !GOriginalServerScripts )
 		for( INT i=0; i<Client->Viewports.Num(); i++ )
 		{
 			UObject* Console = Client->Viewports(i)->Console;
@@ -2795,7 +2795,7 @@ void UGameEngine::Tick( FLOAT DeltaSeconds )
 void UGameEngine::SaveGame( INT Position )
 {
 	guard(UGameEngine::SaveGame);
-	if( GIsNetClient || (appServerScripts() && (CastChecked<UPackage>(GLevel->GetOuter())->PackageFlags & PKG_Unsecure)) )
+	if( !GOriginalServerSaves && (GIsNetClient || (GIsClient && (CastChecked<UPackage>(GLevel->GetOuter())->PackageFlags & PKG_Unsecure))) )
 	{
 		debugf( NAME_Warning, TEXT("SaveGame: a server's level is not saved") );
 		return;

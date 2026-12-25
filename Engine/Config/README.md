@@ -80,3 +80,4 @@ whitespace-only changes do not bump. The frontend's `ini-config-version` pre-com
 | 5 | `[IpDrv.TcpNetDriver] MaxConnPerIPPerMinute=60` (the native and Android sets): the key; without it, or with 0, the engine takes 60 new connections a minute from one address, and a negative value takes any number. |
 | 6 | `[OpenGL4Drv.OpenGL4RenderDevice]` (every set): the section; without it OpenGL4Drv runs with its compiled defaults, which differ in `NumAASamples=4` on the desktop. |
 | 7 | `[OpenGL4Drv.OpenGL4RenderDevice] ReduceMouseLag=False` (every set): the key; without it the option is off as well. |
+| 8 | `[ufront.Servers]` (every set): the section; without it both of its keys are off. |

@@ -961,6 +961,11 @@ UBOOL UALAudioSubsystem::PlaySound( AActor* Actor, INT Id, USound* Sound, FVecto
 			INT Occlusion = Flags & SF_No3D ? 0 : (INT) ( 868.589f * log( Max( Sources(Index).UsedRadius / Radius, 0.00001f) ) ) ;	// INT, not long: 32-bit on every ABI, as EAXSet reads it
 			alEAXSet(&DSPROPSETID_EAX30_BufferProperties, DSPROPERTY_EAXBUFFER_OCCLUSION, sid, &Occlusion, sizeof(Occlusion));
 			alEAXSet(&DSPROPSETID_EAX30_BufferProperties, DSPROPERTY_EAXBUFFER_DIRECT, sid, &Occlusion, sizeof(Occlusion));
+			// Music has no room, nor has any other stereo stream: DirectSound's 3D buffers, where the game's own OpenAL
+			// library applies EAX, are mono.
+			const UBOOL Dry = (Sources(Index).Flags & SF_Music) || ((Flags & SF_Streaming) && Streams( Sound->GetHandle()-1 ).Format==AL_FORMAT_STEREO16);
+			INT Room = Dry ? -10000 : 0;	// hundredths of a decibel
+			alEAXSet(&DSPROPSETID_EAX30_BufferProperties, DSPROPERTY_EAXBUFFER_ROOM, sid, &Room, sizeof(Room));
 			alSourcef( sid, AL_REFERENCE_DISTANCE, Sources(Index).UsedRadius * DISTANCE_FACTOR );
 		#endif
 	}
